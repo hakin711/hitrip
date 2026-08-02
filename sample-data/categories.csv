@@ -1,0 +1,5 @@
+trip_id,cat_id,label,icon,order
+chungju,food,맛집,🍽️,1
+chungju,cafe,카페,☕,2
+chungju,sight,관광·명소,🏞️,3
+chungju,night,야경,🌙,4
