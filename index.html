@@ -48,14 +48,14 @@
   .legtab.active{background:var(--text); color:#fff; border-color:var(--text);}
   .cattab.active{background:var(--blue); color:#fff; border-color:var(--blue);}
 
-  .filterbar{display:flex; align-items:center; gap:10px; padding-bottom:12px; flex-wrap:wrap;}
-  .filter-label{font-size:11.5px; color:var(--muted); font-weight:700; white-space:nowrap;}
-  .radius-row{display:flex; align-items:center; gap:8px; flex:1; min-width:160px;}
+  .filterbar{display:flex; flex-direction:column; gap:7px; padding-bottom:12px;}
+  .filter-count{font-size:11.5px; color:var(--muted); font-weight:600;}
+  .radius-group{display:flex; align-items:center; gap:8px;}
+  .filter-label{font-size:11.5px; color:var(--muted); font-weight:700; white-space:nowrap; flex-shrink:0; min-width:76px;}
+  .radius-row{display:flex; align-items:center; gap:8px; flex:1;}
   .radius-row input[type="range"]{flex:1; accent-color:var(--blue); height:4px;}
   .radius-value{font-size:11.5px; color:var(--blue); font-weight:700; min-width:34px; text-align:right;}
-  .locbtn{display:flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px;
-    border:1px solid var(--blue); background:var(--blue-bg); color:var(--blue); font-size:11.5px; font-weight:600;}
-  .locbtn svg{width:13px; height:13px;}
+  .h-icon.loading{opacity:.4; pointer-events:none;}
 
   main{padding:14px 16px 0;}
 
@@ -120,6 +120,13 @@
   .tdone{flex-shrink:0; width:32px; height:32px; border-radius:9px; border:1px solid var(--border);
     background:#fff; color:var(--muted); font-size:15px; display:flex; align-items:center; justify-content:center;}
   .tdone.on{background:var(--green); border-color:var(--green); color:#fff;}
+  .tdel{flex-shrink:0; width:28px; height:28px; border-radius:8px; border:1px solid var(--border);
+    background:#fff; color:var(--muted); display:flex; align-items:center; justify-content:center;}
+  .tdel svg{width:14px; height:14px;}
+
+  .loc-summary{background:var(--blue-bg); border-radius:14px; padding:12px 14px; margin-bottom:12px;}
+  .loc-summary-title{font-size:11.5px; font-weight:700; color:var(--blue); margin-bottom:6px;}
+  .loc-summary-item{font-size:12.5px; color:var(--text); padding:2px 0;}
 
   /* modal */
   .overlay{position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; display:none;
@@ -167,25 +174,34 @@
       <button class="h-icon" id="refreshBtn" onclick="refreshAll()" title="새로고침" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v6h-6"/></svg>
       </button>
-      <button class="h-report" id="reportBtn" onclick="openReport()" style="display:none;">코스</button>
+      <button class="h-icon" id="locBtn" onclick="requestLocation()" title="현재 위치로" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      </button>
+      <button class="h-report" id="reportBtn" onclick="openReport()" style="display:none;">여행기록</button>
     </div>
   </div>
   <div class="legtabs" id="legTabs" style="display:none;"></div>
   <div class="viewtabs" id="viewTabsWrap" style="display:none;">
-    <button class="viewtab active" data-view="timeline" onclick="setView('timeline')">타임라인</button>
+    <button class="viewtab active" data-view="timeline" onclick="setView('timeline')">코스</button>
     <button class="viewtab" data-view="category" onclick="setView('category')">장소</button>
   </div>
   <div class="cattabs" id="catTabs" style="display:none;"></div>
   <div class="filterbar" id="filterBar" style="display:none;">
-    <span class="filter-label" id="baseLabel">기준지</span>
-    <div class="radius-row">
-      <input type="range" id="radiusSlider" min="1" max="50" step="1" value="50" oninput="setMyRadius(Number(this.value))">
-      <span class="radius-value" id="radiusValue">전체</span>
+    <div class="filter-count" id="filterCount"></div>
+    <div class="radius-group">
+      <span class="filter-label" id="baseLabel">기준지</span>
+      <div class="radius-row">
+        <input type="range" id="radiusSlider" min="1" max="50" step="1" value="50" oninput="setBaseRadius(Number(this.value))">
+        <span class="radius-value" id="radiusValue">전체</span>
+      </div>
     </div>
-    <button class="locbtn" onclick="requestLocation()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
-      위치확인
-    </button>
+    <div class="radius-group" id="locRadiusGroup" style="display:none;">
+      <span class="filter-label">현재 위치 기준</span>
+      <div class="radius-row">
+        <input type="range" id="locRadiusSlider" min="1" max="50" step="1" value="50" oninput="setLocRadius(Number(this.value))">
+        <span class="radius-value" id="locRadiusValue">전체</span>
+      </div>
+    </div>
   </div>
   <div class="banner" id="demoBanner" style="display:none;">데모 모드 — 구글 시트가 아직 연결되지 않아 예시 데이터로 동작 중이에요. 체크·순서는 이 브라우저에만 저장됩니다. 연결 방법은 SETUP.md 참고.</div>
 </header>
@@ -194,7 +210,7 @@
 
 <div class="overlay" id="reportModal">
   <div class="modal">
-    <div class="m-head"><h2 id="reportTitle">코스</h2><span onclick="closeReport()" style="cursor:pointer;">✕</span></div>
+    <div class="m-head"><h2 id="reportTitle">여행기록</h2><span onclick="closeReport()" style="cursor:pointer;">✕</span></div>
     <div class="m-body" id="reportBody"></div>
     <div class="m-foot">
       <button class="mbtn save" id="saveVisitLogBtn" onclick="saveVisitLog()" style="display:none;">기록 저장</button>
@@ -437,7 +453,7 @@ function normalizePlace(p){
 let APP = {
   trip:null, leg:null, tripInfo:null, legInfo:null,
   trips:[], legs:[], categories:[], places:[],
-  view:'timeline', category:'all', myRadius:0, userLoc:null,
+  view:'timeline', category:'all', baseRadius:0, locRadius:0, userLoc:null,
   order:[], done:{},
 };
 
@@ -516,6 +532,7 @@ async function enterApp(force){
   showLoading();
   document.getElementById('homeBtn').style.display = '';
   document.getElementById('refreshBtn').style.display = '';
+  document.getElementById('locBtn').style.display = '';
   document.getElementById('reportBtn').style.display = '';
   document.getElementById('viewTabsWrap').style.display = 'flex';
   try{
@@ -564,6 +581,7 @@ function resetHeaderForPicker(title){
   document.getElementById('pageTitle').textContent = title;
   document.getElementById('homeBtn').style.display = 'none';
   document.getElementById('refreshBtn').style.display = 'none';
+  document.getElementById('locBtn').style.display = 'none';
   document.getElementById('reportBtn').style.display = 'none';
   document.getElementById('legTabs').style.display = 'none';
   document.getElementById('viewTabsWrap').style.display = 'none';
@@ -602,12 +620,15 @@ async function showLegPicker(trip, legs){
 function renderCategory(){
   const now = new Date();
   const base = getBase();
+  document.getElementById('locRadiusGroup').style.display = APP.userLoc ? 'flex' : 'none';
   let list = APP.places.filter(p => APP.category==='all' || p.categories.includes(APP.category));
-  if(APP.myRadius>0 && APP.userLoc){
-    list = list.filter(p => haversine(APP.userLoc,p) <= APP.myRadius);
+  list = list.filter(p => APP.baseRadius===0 || haversine(base,p) <= APP.baseRadius);
+  if(APP.userLoc){
+    list = list.filter(p => APP.locRadius===0 || haversine(APP.userLoc,p) <= APP.locRadius);
   }
+  document.getElementById('filterCount').textContent = `표시 중 ${list.length}곳`;
   if(list.length===0){
-    document.getElementById('main').innerHTML = `<div class="empty">조건에 맞는 장소가 없어요.${APP.myRadius>0 && !APP.userLoc ? '<br>먼저 "위치확인"을 눌러주세요.' : ''}</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">조건에 맞는 장소가 없어요.</div>`;
     return;
   }
   document.getElementById('main').innerHTML = list.map(p=>{
@@ -638,8 +659,8 @@ function renderCategory(){
         <a class="abtn google" href="${links.google}" target="_blank" rel="noopener">구글지도</a>
       </div>
       <div class="addRow">
-        <span>${inTimeline ? '타임라인에 포함됨' : '아직 미포함'}</span>
-        <button class="addbtn ${inTimeline?'on':''}" onclick="toggleTimeline('${p.id}')">${inTimeline?'✓ 추가됨':'+ 타임라인 추가'}</button>
+        <span>${inTimeline ? '코스에 포함됨' : '아직 미포함'}</span>
+        <button class="addbtn ${inTimeline?'on':''}" onclick="toggleTimeline('${p.id}')">${inTimeline?'✓ 추가됨':'+ 코스 추가'}</button>
       </div>
     </div>`;
   }).join('');
@@ -647,12 +668,22 @@ function renderCategory(){
 
 /* ===================== TIMELINE VIEW ===================== */
 function renderTimeline(){
+  const base = getBase();
+  let html = '';
+  if(APP.userLoc){
+    const remaining = APP.order.filter(id=>!APP.done[id]).map(byId).filter(Boolean);
+    if(remaining.length){
+      html += `<div class="loc-summary">
+        <div class="loc-summary-title">현재 위치 기준</div>
+        ${remaining.map(p=>`<div class="loc-summary-item">${p.name} · 차량 약 ${estimateTravel(haversine(APP.userLoc,p)).carMin}분</div>`).join('')}
+      </div>`;
+    }
+  }
   if(APP.order.length===0){
-    document.getElementById('main').innerHTML = `<div class="empty">아직 타임라인에 추가된 장소가 없어요.<br>"카테고리" 탭에서 원하는 곳을 추가해보세요.</div>`;
+    document.getElementById('main').innerHTML = html + `<div class="empty">아직 코스에 추가된 장소가 없어요.<br>"장소" 탭에서 원하는 곳을 추가해보세요.</div>`;
     return;
   }
-  const base = getBase();
-  document.getElementById('main').innerHTML = APP.order.map((id, idx)=>{
+  html += APP.order.map((id, idx)=>{
     const p = byId(id);
     if(!p) return '';
     const done = APP.done[id];
@@ -667,8 +698,12 @@ function renderTimeline(){
         <div class="tsub">${done ? `${done} 완료` : `${base.name} 기준 ${fmtTravel(haversine(base, p))}`}</div>
       </div>
       <button class="tdone ${done?'on':''}" onclick="toggleDone('${id}')">${done?'✓':''}</button>
+      <button class="tdel" onclick="removeFromTimeline('${id}')" title="코스에서 삭제">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+      </button>
     </div>`;
   }).join('');
+  document.getElementById('main').innerHTML = html;
 }
 
 /* ===================== ACTIONS ===================== */
@@ -686,16 +721,31 @@ function setCategory(c){
   document.querySelectorAll('.cattab').forEach(b=>b.classList.toggle('active', b.dataset.cat===c));
   render();
 }
-function setMyRadius(v){
-  APP.myRadius = v>=50 ? 0 : v;
+function setBaseRadius(v){
+  APP.baseRadius = v>=50 ? 0 : v;
   document.getElementById('radiusValue').textContent = v>=50 ? '전체' : `${v}km`;
+  render();
+}
+function setLocRadius(v){
+  APP.locRadius = v>=50 ? 0 : v;
+  document.getElementById('locRadiusValue').textContent = v>=50 ? '전체' : `${v}km`;
   render();
 }
 function requestLocation(){
   if(!navigator.geolocation){ alert('이 브라우저는 위치 확인을 지원하지 않아요.'); return; }
+  const btn = document.getElementById('locBtn');
+  if(btn){ btn.disabled = true; btn.classList.add('loading'); }
   navigator.geolocation.getCurrentPosition(
-    pos=>{ APP.userLoc={lat:pos.coords.latitude, lng:pos.coords.longitude}; render(); },
-    ()=>{ alert('위치 권한을 허용하면 근처 필터와 거리 확인을 쓸 수 있어요.'); }
+    pos=>{
+      APP.userLoc={lat:pos.coords.latitude, lng:pos.coords.longitude};
+      if(btn){ btn.disabled = false; btn.classList.remove('loading'); }
+      render();
+    },
+    ()=>{
+      if(btn){ btn.disabled = false; btn.classList.remove('loading'); }
+      alert('위치 권한을 허용하면 근처 필터와 거리 확인을 쓸 수 있어요.');
+    },
+    { enableHighAccuracy:true, timeout:10000, maximumAge:0 }
   );
 }
 
@@ -718,12 +768,23 @@ async function syncDone(id){
   try{ await postAction({action:'toggleDone', trip_id:APP.trip, leg_id:APP.leg, place_id:id, done_at: APP.done[id]||''}); }
   catch(e){ toast('동기화 실패 — 나중에 새로고침하면 반영됩니다'); }
 }
-function toggleTimeline(id){
+function removeFromTimeline(id){
   const i = APP.order.indexOf(id);
-  if(i>=0){ APP.order.splice(i,1); delete APP.done[id]; }
-  else{ APP.order.push(id); }
+  if(i<0) return;
+  APP.order.splice(i,1);
+  delete APP.done[id];
   render();
   syncOrder();
+}
+function addToTimeline(id){
+  if(APP.order.includes(id)) return;
+  APP.order.push(id);
+  render();
+  syncOrder();
+}
+function toggleTimeline(id){
+  if(APP.order.includes(id)) removeFromTimeline(id);
+  else addToTimeline(id);
 }
 function moveItem(id, dir){
   const i = APP.order.indexOf(id);
@@ -745,12 +806,12 @@ function toggleDone(id){
 
 /* ===================== REPORT MODAL ===================== */
 function openReport(){
-  document.getElementById('reportTitle').textContent = `${APP.legInfo ? APP.legInfo.name : ''} 코스`;
+  document.getElementById('reportTitle').textContent = `${APP.legInfo ? APP.legInfo.name : ''} 여행기록`;
   const ids = Object.keys(APP.done);
   const body = document.getElementById('reportBody');
   const saveBtn = document.getElementById('saveVisitLogBtn');
   if(ids.length===0){
-    body.innerHTML = `<p style="text-align:center;color:var(--muted);padding:16px 0;">아직 완료 표시한 곳이 없어요.<br>타임라인에서 ✓ 버튼을 눌러보세요.</p>`;
+    body.innerHTML = `<p style="text-align:center;color:var(--muted);padding:16px 0;">아직 완료 표시한 곳이 없어요.<br>코스에서 ✓ 버튼을 눌러보세요.</p>`;
     saveBtn.style.display = 'none';
   }else{
     const sorted = ids.map(id=>({id, place:byId(id), time:APP.done[id]})).filter(x=>x.place).sort((a,b)=>a.time.localeCompare(b.time));
@@ -797,7 +858,7 @@ function copyReport(){
   if(ids.length===0){ alert('완료 표시한 곳이 없어 복사할 내용이 없어요.'); return; }
   const sorted = ids.map(id=>({place:byId(id), time:APP.done[id]})).filter(x=>x.place).sort((a,b)=>a.time.localeCompare(b.time));
   const title = `${APP.tripInfo ? APP.tripInfo.name : ''} ${APP.legInfo ? APP.legInfo.name : ''}`.trim();
-  let text = `[${title} 코스]\n총 ${sorted.length}곳 방문 완료\n\n`;
+  let text = `[${title} 여행기록]\n총 ${sorted.length}곳 방문 완료\n\n`;
   sorted.forEach(x=> text += `• ${x.time} - ${x.place.name}\n`);
   navigator.clipboard.writeText(text).then(
     ()=> toast('복사됐어요! 카카오톡에 붙여넣어 공유해보세요.'),

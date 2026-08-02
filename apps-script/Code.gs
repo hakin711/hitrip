@@ -6,6 +6,8 @@
  * 읽기는 각 탭을 "웹에 게시(CSV)"해서 index.html이 직접 fetch합니다.
  * 이 스크립트는 타임라인 순서(order_index)·완료 체크(done_at)를 State 탭에,
  * 방문 기록(만족도·재방문·예산·메모)을 VisitLog 탭에 기록합니다.
+ * addTrip/addPlace는 관리자 전용 — 스크립트 속성의 ADMIN_SECRET과 일치해야 동작합니다.
+ * (프로젝트 설정 → 스크립트 속성에서 직접 등록, 소스코드에는 절대 하드코딩하지 않습니다.)
  */
 
 const STATE_SHEET_NAME = 'State';
@@ -23,6 +25,8 @@ function doPost(e) {
     if (payload.action === 'setOrder') result = handleSetOrder(payload);
     else if (payload.action === 'toggleDone') result = handleToggleDone(payload);
     else if (payload.action === 'logVisits') result = handleLogVisits(payload);
+    else if (payload.action === 'addTrip') result = handleAddTrip(payload);
+    else if (payload.action === 'addPlace') result = handleAddPlace(payload);
     else throw new Error('알 수 없는 action: ' + payload.action);
     return respond({ ok: true, result: result });
   } catch (err) {
@@ -89,7 +93,11 @@ function handleSetOrder(payload) {
     return [trip_id, leg_id, placeId, idx, doneMap[placeId] || '', now];
   });
   if (newRows.length) {
-    sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, HEADERS.length).setValues(newRows);
+    const startRow = sheet.getLastRow() + 1;
+    // done_at은 "14:23" 같은 문자열인데, 시트가 이걸 시간으로 자동 인식해서
+    // 날짜 서식을 씌워버리는 걸 막기 위해 값을 쓰기 전에 셀 서식을 텍스트로 고정합니다.
+    sheet.getRange(startRow, HEADERS.indexOf('done_at') + 1, newRows.length, 1).setNumberFormat('@');
+    sheet.getRange(startRow, 1, newRows.length, HEADERS.length).setValues(newRows);
   }
   return { count: newRows.length };
 }
@@ -106,12 +114,14 @@ function handleToggleDone(payload) {
     return r.trip_id === trip_id && r.leg_id === leg_id && r.place_id === place_id;
   });
   if (existing) {
-    sheet.getRange(existing.__row, HEADERS.indexOf('done_at') + 1).setValue(done_at || '');
+    sheet.getRange(existing.__row, HEADERS.indexOf('done_at') + 1).setNumberFormat('@').setValue(done_at || '');
     sheet.getRange(existing.__row, HEADERS.indexOf('updated_at') + 1).setValue(now);
   } else {
     // 방어 코드: 타임라인에 없던 장소의 완료 토글이 온 경우 맨 뒤에 추가
     const sameLeg = rows.filter(function (r) { return r.trip_id === trip_id && r.leg_id === leg_id; });
     sheet.appendRow([trip_id, leg_id, place_id, sameLeg.length, done_at || '', now]);
+    const newRow = sheet.getLastRow();
+    sheet.getRange(newRow, HEADERS.indexOf('done_at') + 1).setNumberFormat('@').setValue(done_at || '');
   }
   return { ok: true };
 }
@@ -138,6 +148,64 @@ function handleLogVisits(payload) {
   const rows = entries.map(function (en) {
     return [trip_id, leg_id, en.place_id, en.visited_at || '', en.satisfaction || '', en.revisit || '', en.budget || '', en.memo || '', now];
   });
-  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, VISITLOG_HEADERS.length).setValues(rows);
+  const startRow = sheet.getLastRow() + 1;
+  // visited_at도 "12:00" 같은 문자열이라 done_at과 동일하게 텍스트 서식 고정 필요
+  sheet.getRange(startRow, VISITLOG_HEADERS.indexOf('visited_at') + 1, rows.length, 1).setNumberFormat('@');
+  sheet.getRange(startRow, 1, rows.length, VISITLOG_HEADERS.length).setValues(rows);
   return { count: rows.length };
+}
+
+// ===================== 관리자 전용: 여행/장소 추가 =====================
+// Trips/Places는 사용자가 직접 만든 시트라 컬럼 순서가 코드 상수와 다를 수 있어서,
+// 실제 시트의 1행 헤더 이름을 기준으로 값을 매핑해서 씁니다.
+function checkSecret(payload) {
+  const secret = PropertiesService.getScriptProperties().getProperty('ADMIN_SECRET');
+  if (!secret) throw new Error('ADMIN_SECRET이 스크립트 속성에 설정되어 있지 않습니다.');
+  if (payload.secret !== secret) throw new Error('관리자 인증 실패');
+}
+
+function getSheetOrThrow(name) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sheet) throw new Error(name + ' 탭을 찾을 수 없습니다.');
+  return sheet;
+}
+
+function appendRowByHeader(sheet, dataObj) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = header.map(function (h) { return dataObj[h] != null ? dataObj[h] : ''; });
+  sheet.appendRow(row);
+}
+
+function columnValues(sheet, headerName) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const colIdx = header.indexOf(headerName);
+  if (colIdx < 0) return [];
+  if (sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, colIdx + 1, sheet.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; });
+}
+
+function handleAddTrip(payload) {
+  checkSecret(payload);
+  const trip = payload.trip;
+  if (!trip || !trip.trip_id || !trip.name) throw new Error('addTrip requires trip.trip_id, trip.name');
+  const sheet = getSheetOrThrow('Trips');
+  if (columnValues(sheet, 'trip_id').indexOf(trip.trip_id) >= 0) {
+    throw new Error('이미 존재하는 trip_id: ' + trip.trip_id);
+  }
+  appendRowByHeader(sheet, trip);
+  return { ok: true };
+}
+
+function handleAddPlace(payload) {
+  checkSecret(payload);
+  const place = payload.place;
+  if (!place || !place.place_id || !place.trip_id || !place.leg_id || !place.name) {
+    throw new Error('addPlace requires place.place_id, trip_id, leg_id, name');
+  }
+  const sheet = getSheetOrThrow('Places');
+  if (columnValues(sheet, 'place_id').indexOf(place.place_id) >= 0) {
+    throw new Error('이미 존재하는 place_id: ' + place.place_id);
+  }
+  appendRowByHeader(sheet, place);
+  return { ok: true };
 }
