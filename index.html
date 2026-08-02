@@ -64,19 +64,16 @@
     box-shadow:0 1px 3px rgba(0,0,0,.04);}
   .card.added{border-color:var(--blue);}
   .card.picker-card{display:flex; flex-direction:column; gap:2px;}
-  .card-top{display:flex; justify-content:space-between; gap:8px;}
-  .card-name{display:flex; align-items:center; gap:7px; min-width:0;}
-  .card-name h3{font-size:16px; margin:0; font-weight:700;}
+  .card-top{display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px;}
+  .card-top h3{font-size:16px; margin:0; font-weight:700;}
 
-  .cat-pills{display:flex; gap:5px; margin-top:8px; flex-wrap:wrap;}
   .cat-pill{font-size:10.5px; padding:2px 7px; border-radius:5px; font-weight:700; color:var(--muted);
     background:#f1f5f9; text-transform:uppercase; letter-spacing:.02em;}
 
-  .tags{display:flex; gap:5px; margin-top:7px; flex-wrap:wrap;}
+  .tags{display:flex; gap:5px; margin-top:8px; flex-wrap:wrap;}
   .tag{font-size:11px; padding:2px 8px; border-radius:5px; font-weight:600; background:var(--blue-bg); color:var(--blue);}
   .tag.flag{background:var(--amber-bg); color:#b3752f;}
 
-  .badges{display:flex; gap:5px; margin-top:6px; flex-wrap:wrap;}
   .badge{font-size:10.5px; padding:2px 7px; border-radius:20px; font-weight:700;}
   .badge.open{background:var(--green-bg); color:var(--green);}
   .badge.closed{background:var(--red-bg); color:var(--red);}
@@ -642,11 +639,11 @@ function renderCategory(){
     return `
     <div class="card ${inTimeline?'added':''}">
       <div class="card-top">
-        <div class="card-name"><h3>${p.name}</h3></div>
+        <h3>${p.name}</h3>
+        ${catPills}
+        ${openBadge}
       </div>
-      <div class="cat-pills">${catPills}</div>
       <div class="tags">${tagHtml}</div>
-      <div class="badges">${openBadge}</div>
       <div class="desc">${p.desc}</div>
       <div class="info">
         <span><b>영업시간</b> ${hoursLabel(p)}</span>
