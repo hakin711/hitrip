@@ -1,2 +1,2 @@
-trip_id,name,base_name,base_lat,base_lng,active
-chungju,충주 여행,켄싱턴리조트 충주,37.0938295,127.7971813,1
+trip_id,name,base_name,base_lat,base_lng,active,start_date,end_date
+chungju,충주 여행,켄싱턴리조트 충주,37.0938295,127.7971813,1,2026-08-01,2026-08-02

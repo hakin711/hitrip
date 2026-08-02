@@ -4,12 +4,15 @@
  * (시트 메뉴 확장 프로그램 > Apps Script 로 열어서 이 코드를 붙여넣으세요.)
  *
  * 읽기는 각 탭을 "웹에 게시(CSV)"해서 index.html이 직접 fetch합니다.
- * 이 스크립트는 타임라인 순서(order_index)와 완료 체크(done_at)만
- * State 탭에 기록합니다.
+ * 이 스크립트는 타임라인 순서(order_index)·완료 체크(done_at)를 State 탭에,
+ * 방문 기록(만족도·재방문·예산·메모)을 VisitLog 탭에 기록합니다.
  */
 
 const STATE_SHEET_NAME = 'State';
 const HEADERS = ['trip_id', 'leg_id', 'place_id', 'order_index', 'done_at', 'updated_at'];
+
+const VISITLOG_SHEET_NAME = 'VisitLog';
+const VISITLOG_HEADERS = ['trip_id', 'leg_id', 'place_id', 'visited_at', 'satisfaction', 'revisit', 'budget', 'memo', 'logged_at'];
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -19,6 +22,7 @@ function doPost(e) {
     let result;
     if (payload.action === 'setOrder') result = handleSetOrder(payload);
     else if (payload.action === 'toggleDone') result = handleToggleDone(payload);
+    else if (payload.action === 'logVisits') result = handleLogVisits(payload);
     else throw new Error('알 수 없는 action: ' + payload.action);
     return respond({ ok: true, result: result });
   } catch (err) {
@@ -110,4 +114,30 @@ function handleToggleDone(payload) {
     sheet.appendRow([trip_id, leg_id, place_id, sameLeg.length, done_at || '', now]);
   }
   return { ok: true };
+}
+
+function getVisitLogSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(VISITLOG_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(VISITLOG_SHEET_NAME);
+    sheet.appendRow(VISITLOG_HEADERS);
+  }
+  return sheet;
+}
+
+// 코스(완료 항목) 모달에서 입력한 만족도/재방문/예산/메모를 방문당 한 행씩 VisitLog에 추가합니다.
+// 쓰기 전용 — 기존 기록을 수정하거나 다시 불러오는 기능은 없습니다.
+function handleLogVisits(payload) {
+  const trip_id = payload.trip_id, leg_id = payload.leg_id, entries = payload.entries;
+  if (!trip_id || !leg_id || !Array.isArray(entries) || !entries.length) {
+    throw new Error('logVisits requires trip_id, leg_id, entries[]');
+  }
+  const sheet = getVisitLogSheet();
+  const now = new Date().toISOString();
+  const rows = entries.map(function (en) {
+    return [trip_id, leg_id, en.place_id, en.visited_at || '', en.satisfaction || '', en.revisit || '', en.budget || '', en.memo || '', now];
+  });
+  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, VISITLOG_HEADERS.length).setValues(rows);
+  return { count: rows.length };
 }

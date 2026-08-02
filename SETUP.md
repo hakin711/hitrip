@@ -6,25 +6,26 @@
 
 ## 1. 구글 스프레드시트 만들기
 
-새 스프레드시트를 만들고, 아래 5개의 탭(시트)을 정확히 이 이름으로 만듭니다:
+새 스프레드시트를 만들고, 아래 6개의 탭(시트)을 정확히 이 이름으로 만듭니다:
 
-`Trips`, `Legs`, `Categories`, `Places`, `State`
+`Trips`, `Legs`, `Categories`, `Places`, `State`, `VisitLog`
 
-각 탭의 1행에 헤더를 넣고, `sample-data/` 폴더의 CSV 내용을 그대로 붙여넣으면 충주 여행 예시 데이터로 시작할 수 있습니다. (State 탭은 헤더만 있으면 됩니다 — 앱을 쓰면서 자동으로 채워집니다.)
+각 탭의 1행에 헤더를 넣고, `sample-data/` 폴더의 CSV 내용을 그대로 붙여넣으면 충주 여행 예시 데이터로 시작할 수 있습니다. (`State`, `VisitLog` 탭은 헤더만 있으면 됩니다 — 앱을 쓰면서 자동으로 채워집니다. `VisitLog`는 Apps Script가 처음 쓸 때 탭이 없으면 자동으로 만들어주기도 합니다.)
 
 | 탭 | 컬럼 | 설명 |
 |---|---|---|
-| **Trips** | trip_id, name, base_name, base_lat, base_lng, active | 여행 하나당 한 행. `trip_id`는 영문/숫자 고유값(예: `chungju`). `active`를 `0`으로 두면 여행 선택 화면에서 숨김 |
+| **Trips** | trip_id, name, base_name, base_lat, base_lng, active, start_date, end_date | 여행 하나당 한 행. `trip_id`는 영문/숫자 고유값(예: `chungju`). `active`를 `0`으로 두면 여행 선택 화면에서 숨김. `start_date`/`end_date`는 선택 입력(형식 자유, 예: `2026-08-01`) — 여행 선택 화면 카드에만 표시됨 |
 | **Legs** | leg_id, trip_id, name, order, base_name, base_lat, base_lng | 레그(1일차/2일차 등) 하나당 한 행. `base_*`를 비우면 Trip의 기준지를 그대로 씀 |
-| **Categories** | trip_id, cat_id, label, icon, order | 여행마다 카테고리를 자유롭게 추가/삭제. `icon`은 이모지 |
-| **Places** | place_id, trip_id, leg_id, name, categories, tags, lat, lng, hours_open, hours_close, hours_closed_days, desc, flag | 장소 하나당 한 행. `categories`/`tags`는 콤마로 여러 개 가능(예: `food,cafe`), `hours_open`/`hours_close`를 비우면 "24시간·제한없음"으로 표시, `hours_closed_days`는 휴무 요일(0=일~6=토, 콤마 구분) |
+| **Categories** | trip_id, cat_id, label, icon, order | 여행마다 카테고리를 자유롭게 추가/삭제. `icon` 컬럼은 남겨둬도 되지만 화면에는 쓰이지 않음(라벨 텍스트만 표시) |
+| **Places** | place_id, trip_id, leg_id, name, categories, tags, lat, lng, hours_open, hours_close, hours_closed_days, desc, flag, google_place_id | 장소 하나당 한 행. `categories`/`tags`는 콤마로 여러 개 가능(예: `food,cafe`), `hours_open`/`hours_close`를 비우면 "24시간·제한없음"으로 표시, `hours_closed_days`는 휴무 요일(0=일~6=토, 콤마 구분). `google_place_id`는 선택 입력 — 채워두면 구글지도 길찾기 링크가 더 정확한 장소를 가리킴(구글맵에서 장소 열고 "공유 → 링크 복사"한 URL 안의 `place_id` 파라미터 값, 또는 [Place ID Finder](https://developers.google.com/maps/documentation/places/web-service/place-id) 도구로 조회) |
 | **State** | trip_id, leg_id, place_id, order_index, done_at, updated_at | 타임라인 순서와 완료 체크. **앱이 자동으로 씁니다 — 직접 입력할 필요 없음** |
+| **VisitLog** | trip_id, leg_id, place_id, visited_at, satisfaction, revisit, budget, memo, logged_at | 방문 후 남긴 만족도·재방문의사·예산·메모 기록. **"코스" 모달에서 "기록 저장"을 누르면 자동으로 추가됩니다 — 쓰기 전용(앱에서 다시 불러와 보여주진 않음)** |
 
 새 여행/레그/카테고리/장소를 추가하고 싶으면 언제든 해당 탭에 행을 추가하면 됩니다(코드 수정 불필요).
 
-## 2. 4개 탭을 CSV로 웹에 게시
+## 2. 탭을 CSV로 웹에 게시
 
-`Trips`, `Legs`, `Categories`, `Places`, `State` — **5개 탭 전부** 아래 순서로 게시합니다.
+`Trips`, `Legs`, `Categories`, `Places`, `State` — **읽기가 필요한 5개 탭**을 아래 순서로 게시합니다. (`VisitLog`는 앱이 읽지 않고 쓰기만 하므로 게시하지 않아도 되지만, 나중에 직접 열어보기 편하도록 게시해둬도 무방합니다.)
 
 1. 시트 메뉴에서 **파일 → 공유 → 웹에 게시**
 2. "링크" 드롭다운에서 게시할 **개별 시트**(예: Trips)를 선택, 형식은 **CSV(쉼표로 구분)** 선택
@@ -45,7 +46,7 @@
 6. **배포** 클릭 → 권한 승인(내 계정으로 실행되는 스크립트이므로 "고급 → 이동" 눌러서 승인 필요할 수 있음)
 7. 발급된 **웹 앱 URL**(`https://script.google.com/macros/s/xxx/exec`)을 복사
 
-시트 내용을 바꾸고 재배포할 때는 "새 배포"가 아니라 **배포 관리 → 연필 아이콘 → 새 버전**으로 업데이트하면 URL이 안 바뀝니다.
+`Code.gs` 코드 자체가 바뀌었을 때(예: 이번처럼 VisitLog 기능 추가)는 "새 배포"가 아니라 **배포 관리 → 연필 아이콘 → 새 버전**으로 업데이트하면 URL이 안 바뀝니다. 코드를 최신 [`apps-script/Code.gs`](apps-script/Code.gs)로 덮어쓴 뒤 저장 → 새 버전으로 배포하세요.
 
 ## 4. `index.html`에 URL 채워넣기
 
@@ -88,9 +89,10 @@ const CONFIG = {
 - [ ] Apps Script 웹앱 URL을 브라우저로 열면 `{"ok":true,...}` JSON이 보이는지 확인 (GET 헬스체크)
 - [ ] 모바일에서 접속해 "위치확인" 눌렀을 때 권한 팝업이 뜨는지 확인 (HTTP면 안 뜸 → HTTPS 배포 확인)
 - [ ] 타임라인에서 순서 변경/체크 후 다른 기기(또는 시크릿 창)에서 새로고침해 State 탭에 반영됐는지 확인
+- [ ] "코스" 모달에서 만족도/예산/메모 입력 후 "기록 저장" → VisitLog 탭에 행이 추가됐는지 확인
 
 ## 캐싱 동작
 
 - Trips/Legs/Categories/Places는 10분, State(체크·순서)는 1분간 브라우저에 캐시됩니다.
-- 헤더의 🔄 버튼을 누르면 캐시를 무시하고 강제로 다시 불러옵니다.
+- 헤더의 새로고침 버튼을 누르면 캐시를 무시하고 강제로 다시 불러옵니다.
 - 순서변경/체크를 하면 그 즉시 화면에 반영(낙관적 업데이트)되고 백그라운드로 Apps Script에 저장됩니다. 저장이 실패하면 화면 하단에 안내 토스트가 뜨고, 다음 새로고침 때 다시 시도됩니다.

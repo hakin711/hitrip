@@ -29,7 +29,9 @@
   .h-actions{display:flex; gap:6px; flex-shrink:0;}
   .h-report{background:var(--blue); color:#fff; border:none; padding:8px 12px; border-radius:9px;
     font-size:12.5px; font-weight:700; white-space:nowrap;}
-  .h-icon{background:#fff; border:1px solid var(--border); border-radius:9px; padding:8px 10px; font-size:14px;}
+  .h-icon{background:#fff; border:1px solid var(--border); border-radius:9px; padding:7px; font-size:14px;
+    display:flex; align-items:center; justify-content:center; color:var(--muted);}
+  .h-icon svg{width:18px; height:18px; display:block;}
 
   .banner{background:var(--amber-bg); color:#8a5a1e; font-size:12px; padding:9px 12px; border-radius:10px;
     margin:10px 0; line-height:1.5;}
@@ -46,12 +48,14 @@
   .legtab.active{background:var(--text); color:#fff; border-color:var(--text);}
   .cattab.active{background:var(--blue); color:#fff; border-color:var(--blue);}
 
-  .filterbar{display:flex; gap:6px; align-items:center; padding-bottom:10px; flex-wrap:wrap;}
-  .filter-label{font-size:11.5px; color:var(--muted); font-weight:700; margin-right:2px;}
-  .chip{padding:5px 10px; border-radius:8px; border:1px solid var(--border); background:#fff;
-    color:var(--text); font-size:11.5px; font-weight:600;}
-  .chip.active{background:var(--blue-bg); color:var(--blue); border-color:var(--blue); font-weight:700;}
-  .chip.locbtn{margin-left:auto; color:var(--blue); border-color:var(--blue); background:var(--blue-bg);}
+  .filterbar{display:flex; align-items:center; gap:10px; padding-bottom:12px; flex-wrap:wrap;}
+  .filter-label{font-size:11.5px; color:var(--muted); font-weight:700; white-space:nowrap;}
+  .radius-row{display:flex; align-items:center; gap:8px; flex:1; min-width:160px;}
+  .radius-row input[type="range"]{flex:1; accent-color:var(--blue); height:4px;}
+  .radius-value{font-size:11.5px; color:var(--blue); font-weight:700; min-width:34px; text-align:right;}
+  .locbtn{display:flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px;
+    border:1px solid var(--blue); background:var(--blue-bg); color:var(--blue); font-size:11.5px; font-weight:600;}
+  .locbtn svg{width:13px; height:13px;}
 
   main{padding:14px 16px 0;}
 
@@ -62,8 +66,11 @@
   .card.picker-card{display:flex; flex-direction:column; gap:2px;}
   .card-top{display:flex; justify-content:space-between; gap:8px;}
   .card-name{display:flex; align-items:center; gap:7px; min-width:0;}
-  .card-name .ic{font-size:18px; flex-shrink:0;}
   .card-name h3{font-size:16px; margin:0; font-weight:700;}
+
+  .cat-pills{display:flex; gap:5px; margin-top:8px; flex-wrap:wrap;}
+  .cat-pill{font-size:10.5px; padding:2px 7px; border-radius:5px; font-weight:700; color:var(--muted);
+    background:#f1f5f9; text-transform:uppercase; letter-spacing:.02em;}
 
   .tags{display:flex; gap:5px; margin-top:7px; flex-wrap:wrap;}
   .tag{font-size:11px; padding:2px 8px; border-radius:5px; font-weight:600; background:var(--blue-bg); color:var(--blue);}
@@ -108,6 +115,7 @@
   .obtn:disabled{opacity:.3;}
   .tbody{flex:1; min-width:0;}
   .tname{font-size:14.5px; font-weight:700;}
+  .tname .tcat{color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.02em;}
   .tsub{font-size:11px; color:var(--muted); margin-top:2px;}
   .tdone{flex-shrink:0; width:32px; height:32px; border-radius:9px; border:1px solid var(--border);
     background:#fff; color:var(--muted); font-size:15px; display:flex; align-items:center; justify-content:center;}
@@ -122,12 +130,22 @@
   .m-head{padding:16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;}
   .m-head h2{font-size:16px; margin:0;}
   .m-body{padding:16px; overflow-y:auto; font-size:13.5px;}
-  .m-foot{padding:12px 16px; border-top:1px solid var(--border); display:flex; gap:8px;}
-  .mbtn{flex:1; padding:11px 0; border-radius:9px; border:none; font-weight:700; font-size:13px;}
+  .m-foot{padding:12px 16px; border-top:1px solid var(--border); display:flex; gap:8px; flex-wrap:wrap;}
+  .mbtn{flex:1; min-width:100px; padding:11px 0; border-radius:9px; border:none; font-weight:700; font-size:13px;}
   .mbtn.primary{background:var(--blue); color:#fff;}
   .mbtn.secondary{background:#e2e8f0; color:var(--text);}
-  .r-item{padding:8px 0; border-bottom:1px dashed var(--border); font-size:13px;}
+  .mbtn.save{background:var(--green); color:#fff;}
+  .r-item{padding:10px 0; border-bottom:1px dashed var(--border); font-size:13px;}
   .r-time{font-weight:700; color:var(--blue);}
+  .r-name{font-weight:600; margin-left:4px;}
+  .r-form{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;}
+  .r-form label{font-size:10.5px; color:var(--muted); font-weight:600; display:block; margin-bottom:2px;}
+  .r-form select, .r-form input{width:100%; padding:6px 7px; border-radius:7px; border:1px solid var(--border);
+    font-size:12.5px; font-family:inherit; background:#fff; color:var(--text);}
+  .r-form .r-memo{grid-column:1 / -1;}
+  .r-form .r-revisit{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--text);
+    grid-column:1 / -1; margin-top:2px;}
+  .r-form .r-revisit input{width:auto;}
 
   .toast{position:fixed; left:50%; bottom:24px; transform:translate(-50%,10px); background:#1e293b; color:#fff;
     padding:10px 16px; border-radius:10px; font-size:12.5px; opacity:0; pointer-events:none; transition:all .25s; z-index:200;
@@ -141,44 +159,52 @@
 
 <header>
   <div class="h-top">
-    <h1 id="pageTitle">📍 라이브 여행 가이드</h1>
+    <h1 id="pageTitle">라이브 여행 가이드</h1>
     <div class="h-actions">
-      <button class="h-icon" id="homeBtn" onclick="goHome()" title="여행 선택으로" style="display:none;">🏠</button>
-      <button class="h-icon" id="refreshBtn" onclick="refreshAll()" title="새로고침" style="display:none;">🔄</button>
-      <button class="h-report" id="reportBtn" onclick="openReport()" style="display:none;">📊 리포트</button>
+      <button class="h-icon" id="homeBtn" onclick="goHome()" title="여행 선택으로" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      </button>
+      <button class="h-icon" id="refreshBtn" onclick="refreshAll()" title="새로고침" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v6h-6"/></svg>
+      </button>
+      <button class="h-report" id="reportBtn" onclick="openReport()" style="display:none;">코스</button>
     </div>
   </div>
   <div class="legtabs" id="legTabs" style="display:none;"></div>
   <div class="viewtabs" id="viewTabsWrap" style="display:none;">
-    <button class="viewtab" data-view="category" onclick="setView('category')">카테고리</button>
     <button class="viewtab active" data-view="timeline" onclick="setView('timeline')">타임라인</button>
+    <button class="viewtab" data-view="category" onclick="setView('category')">장소</button>
   </div>
   <div class="cattabs" id="catTabs" style="display:none;"></div>
   <div class="filterbar" id="filterBar" style="display:none;">
     <span class="filter-label" id="baseLabel">기준지</span>
-    <button class="chip" data-mr="1" onclick="setMyRadius(1)">1km</button>
-    <button class="chip" data-mr="2" onclick="setMyRadius(2)">2km</button>
-    <button class="chip" data-mr="3" onclick="setMyRadius(3)">3km</button>
-    <button class="chip active" data-mr="0" onclick="setMyRadius(0)">전체</button>
-    <button class="chip locbtn" onclick="requestLocation()">📍 위치확인</button>
+    <div class="radius-row">
+      <input type="range" id="radiusSlider" min="1" max="50" step="1" value="50" oninput="setMyRadius(Number(this.value))">
+      <span class="radius-value" id="radiusValue">전체</span>
+    </div>
+    <button class="locbtn" onclick="requestLocation()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      위치확인
+    </button>
   </div>
-  <div class="banner" id="demoBanner" style="display:none;">⚠️ 데모 모드 — 구글 시트가 아직 연결되지 않아 예시 데이터로 동작 중이에요. 체크·순서는 이 브라우저에만 저장됩니다. 연결 방법은 SETUP.md 참고.</div>
+  <div class="banner" id="demoBanner" style="display:none;">데모 모드 — 구글 시트가 아직 연결되지 않아 예시 데이터로 동작 중이에요. 체크·순서는 이 브라우저에만 저장됩니다. 연결 방법은 SETUP.md 참고.</div>
 </header>
 
 <main id="main"></main>
 
 <div class="overlay" id="reportModal">
   <div class="modal">
-    <div class="m-head"><h2 id="reportTitle">📊 오늘의 여행 리포트</h2><span onclick="closeReport()" style="cursor:pointer;">✕</span></div>
+    <div class="m-head"><h2 id="reportTitle">코스</h2><span onclick="closeReport()" style="cursor:pointer;">✕</span></div>
     <div class="m-body" id="reportBody"></div>
     <div class="m-foot">
-      <button class="mbtn primary" onclick="copyReport()">📋 카톡용 텍스트 복사</button>
+      <button class="mbtn save" id="saveVisitLogBtn" onclick="saveVisitLog()" style="display:none;">기록 저장</button>
+      <button class="mbtn primary" onclick="copyReport()">카톡용 텍스트 복사</button>
       <button class="mbtn secondary" onclick="closeReport()">닫기</button>
     </div>
   </div>
 </div>
 
-<footer>지도 버튼은 네이버지도/카카오맵/구글지도로 연결됩니다 · 거리는 직선거리 기반 추정치</footer>
+<footer>지도 버튼은 네이버지도/카카오맵/구글지도로 연결됩니다 · 거리·이동시간은 직선거리 기반 추정치</footer>
 
 <script>
 /* ===================== CONFIG =====================
@@ -199,7 +225,7 @@ const DEMO_MODE = !CONFIG.SHEET_CSV.trips || !CONFIG.SHEET_CSV.places;
 /* ===================== DEMO DATA (충주 1일차 예시) ===================== */
 const DEMO_DATA = {
   trips: [
-    {trip_id:'demo', name:'충주 여행', base_name:'켄싱턴리조트 충주', base_lat:'37.0938295', base_lng:'127.7971813', active:'1'},
+    {trip_id:'demo', name:'충주 여행', base_name:'켄싱턴리조트 충주', base_lat:'37.0938295', base_lng:'127.7971813', active:'1', start_date:'2026-08-01', end_date:'2026-08-02'},
   ],
   legs: [
     {leg_id:'day1', trip_id:'demo', name:'1일차', order:'1', base_name:'', base_lat:'', base_lng:''},
@@ -349,12 +375,25 @@ function haversine(a,b){
   return R*2*Math.asin(Math.sqrt(s));
 }
 function fmtKm(km){ return km<1 ? `${Math.round(km*1000)}m` : `${km.toFixed(1)}km`; }
+function estimateTravel(km){
+  const carMin = Math.round(km/30*60);
+  const walkMin = Math.round(km/4*60);
+  return { carMin, walkMin, showWalk: walkMin <= 60 };
+}
+function fmtTravel(km){
+  const t = estimateTravel(km);
+  let s = `${fmtKm(km)} · 차량 약 ${t.carMin}분`;
+  if(t.showWalk) s += ` · 도보 약 ${t.walkMin}분`;
+  return s;
+}
 function mapLinks(p){
   const q = encodeURIComponent(p.name);
+  let google = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
+  if(p.googlePlaceId) google += `&destination_place_id=${encodeURIComponent(p.googlePlaceId)}`;
   return {
     naver: `https://map.naver.com/p/search/${q}`,
     kakao: `https://map.kakao.com/link/to/${q},${p.lat},${p.lng}`,
-    google: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`,
+    google,
   };
 }
 function isOpenNow(p, now){
@@ -372,7 +411,6 @@ function hoursLabel(p){
   return `${p.hours.open}–${p.hours.close}${c}`;
 }
 function byId(id){ return APP.places.find(p=>p.id===id); }
-function catIcon(id){ const c=APP.categories.find(c=>c.cat_id===id); return c ? c.icon : ''; }
 function toast(msg){
   let t = document.getElementById('toast');
   if(!t){ t=document.createElement('div'); t.id='toast'; t.className='toast'; document.body.appendChild(t); }
@@ -391,6 +429,7 @@ function normalizePlace(p){
       closed: (p.hours_closed_days||'').split(',').map(s=>s.trim()).filter(Boolean).map(Number),
     } : null,
     desc: p.desc || '', flag: p.flag || '',
+    googlePlaceId: p.google_place_id || '',
   };
 }
 
@@ -492,7 +531,7 @@ async function enterApp(force){
     deriveOrderAndDone(stateRows.filter(s=>s.trip_id===APP.trip && s.leg_id===APP.leg));
     if(DEMO_MODE) loadDemoLocal();
 
-    document.getElementById('pageTitle').textContent = `📍 ${APP.tripInfo ? APP.tripInfo.name : APP.trip} · ${APP.legInfo ? APP.legInfo.name : APP.leg}`;
+    document.getElementById('pageTitle').textContent = `${APP.tripInfo ? APP.tripInfo.name : APP.trip} · ${APP.legInfo ? APP.legInfo.name : APP.leg}`;
     document.getElementById('baseLabel').textContent = `${getBase().name} 기준`;
     renderLegTabs();
     renderCatTabs();
@@ -513,15 +552,16 @@ function renderLegTabs(){
   }
 }
 function renderCatTabs(){
-  const cats = [{cat_id:'all', label:'전체', icon:''}, ...APP.categories];
+  const cats = [{cat_id:'all', label:'전체'}, ...APP.categories];
   document.getElementById('catTabs').innerHTML = cats.map(c=>
-    `<button class="cattab ${APP.category===c.cat_id?'active':''}" data-cat="${c.cat_id}" onclick="setCategory('${c.cat_id}')">${c.icon?c.icon+' ':''}${c.label}</button>`
+    `<button class="cattab ${APP.category===c.cat_id?'active':''}" data-cat="${c.cat_id}" onclick="setCategory('${c.cat_id}')">${c.label}</button>`
   ).join('');
 }
+function catLabel(id){ const c=APP.categories.find(c=>c.cat_id===id); return c ? c.label : id; }
 
 /* ===================== TRIP / LEG PICKERS ===================== */
 function resetHeaderForPicker(title){
-  document.getElementById('pageTitle').textContent = `📍 ${title}`;
+  document.getElementById('pageTitle').textContent = title;
   document.getElementById('homeBtn').style.display = 'none';
   document.getElementById('refreshBtn').style.display = 'none';
   document.getElementById('reportBtn').style.display = 'none';
@@ -539,18 +579,22 @@ async function showTripPicker(){
     main.innerHTML = `<div class="empty">등록된 여행이 없어요.<br>구글 시트의 Trips 탭을 확인해주세요.</div>`;
     return;
   }
-  main.innerHTML = trips.map(t=>`
+  main.innerHTML = trips.map(t=>{
+    const dateRange = t.start_date && t.end_date ? `${t.start_date} ~ ${t.end_date}` : (t.start_date || '');
+    return `
     <div class="card picker-card" onclick="location.href='?trip=${encodeURIComponent(t.trip_id)}'">
-      <div class="card-name"><span class="ic">🧭</span><h3>${t.name}</h3></div>
+      <div class="card-name"><h3>${t.name}</h3></div>
+      ${dateRange ? `<div class="desc">${dateRange}</div>` : ''}
       ${t.base_name ? `<div class="desc">기준지: ${t.base_name}</div>` : ''}
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 async function showLegPicker(trip, legs){
   resetHeaderForPicker('레그를 선택하세요');
   const sorted = legs.slice().sort((a,b)=>Number(a.order)-Number(b.order));
   document.getElementById('main').innerHTML = sorted.map(l=>`
     <div class="card picker-card" onclick="location.href='?trip=${encodeURIComponent(trip)}&leg=${encodeURIComponent(l.leg_id)}'">
-      <div class="card-name"><span class="ic">📅</span><h3>${l.name}</h3></div>
+      <div class="card-name"><h3>${l.name}</h3></div>
     </div>`).join('');
 }
 
@@ -571,27 +615,27 @@ function renderCategory(){
     const open = isOpenNow(p, now);
     const openBadge = open===null ? `<span class="badge unknown">시간정보없음</span>`
                       : open ? `<span class="badge open">영업중</span>` : `<span class="badge closed">영업종료</span>`;
-    const catIcons = p.categories.map(catIcon).join('');
+    const catPills = p.categories.map(c=>`<span class="cat-pill">${catLabel(c)}</span>`).join('');
     const tagHtml = p.tags.map(t=>`<span class="tag ${t.includes('주의')||t.includes('확인필요')?'flag':''}">${t}</span>`).join('');
-    const dist = fmtKm(haversine(base, p));
     const links = mapLinks(p);
     return `
     <div class="card ${inTimeline?'added':''}">
       <div class="card-top">
-        <div class="card-name"><span class="ic">${catIcons}</span><h3>${p.name}</h3></div>
+        <div class="card-name"><h3>${p.name}</h3></div>
       </div>
+      <div class="cat-pills">${catPills}</div>
       <div class="tags">${tagHtml}</div>
       <div class="badges">${openBadge}</div>
       <div class="desc">${p.desc}</div>
       <div class="info">
         <span><b>영업시간</b> ${hoursLabel(p)}</span>
-        <span><b>${base.name}에서</b> 약 ${dist}</span>
-        <span><b>내 위치에서</b> ${APP.userLoc ? fmtKm(haversine(APP.userLoc,p)) : '위치확인 필요'}</span>
+        <span><b>${base.name}에서</b> ${fmtTravel(haversine(base, p))}</span>
+        <span><b>내 위치에서</b> ${APP.userLoc ? fmtTravel(haversine(APP.userLoc,p)) : '위치확인 필요'}</span>
       </div>
       <div class="actions">
-        <a class="abtn naver" href="${links.naver}" target="_blank" rel="noopener">네이버</a>
-        <a class="abtn kakao" href="${links.kakao}" target="_blank" rel="noopener">카카오</a>
-        <a class="abtn google" href="${links.google}" target="_blank" rel="noopener">구글</a>
+        <a class="abtn naver" href="${links.naver}" target="_blank" rel="noopener">네이버지도</a>
+        <a class="abtn kakao" href="${links.kakao}" target="_blank" rel="noopener">카카오맵</a>
+        <a class="abtn google" href="${links.google}" target="_blank" rel="noopener">구글지도</a>
       </div>
       <div class="addRow">
         <span>${inTimeline ? '타임라인에 포함됨' : '아직 미포함'}</span>
@@ -612,7 +656,6 @@ function renderTimeline(){
     const p = byId(id);
     if(!p) return '';
     const done = APP.done[id];
-    const dist = fmtKm(haversine(base, p));
     return `
     <div class="tcard ${done?'done':''}">
       <div class="torder">
@@ -620,8 +663,8 @@ function renderTimeline(){
         <button class="obtn" onclick="moveItem('${id}',1)" ${idx===APP.order.length-1?'disabled':''}>▼</button>
       </div>
       <div class="tbody">
-        <div class="tname">${catIcon(p.categories[0])} ${p.name}</div>
-        <div class="tsub">${done ? `${done} 완료` : `${base.name} 기준 ${dist}`}</div>
+        <div class="tname"><span class="tcat">${catLabel(p.categories[0])}</span> ${p.name}</div>
+        <div class="tsub">${done ? `${done} 완료` : `${base.name} 기준 ${fmtTravel(haversine(base, p))}`}</div>
       </div>
       <button class="tdone ${done?'on':''}" onclick="toggleDone('${id}')">${done?'✓':''}</button>
     </div>`;
@@ -643,9 +686,9 @@ function setCategory(c){
   document.querySelectorAll('.cattab').forEach(b=>b.classList.toggle('active', b.dataset.cat===c));
   render();
 }
-function setMyRadius(r){
-  APP.myRadius=r;
-  document.querySelectorAll('.chip[data-mr]').forEach(b=>b.classList.toggle('active', Number(b.dataset.mr)===r));
+function setMyRadius(v){
+  APP.myRadius = v>=50 ? 0 : v;
+  document.getElementById('radiusValue').textContent = v>=50 ? '전체' : `${v}km`;
   render();
 }
 function requestLocation(){
@@ -702,25 +745,59 @@ function toggleDone(id){
 
 /* ===================== REPORT MODAL ===================== */
 function openReport(){
-  document.getElementById('reportTitle').textContent = `📊 ${APP.legInfo ? APP.legInfo.name : ''} 리포트`;
+  document.getElementById('reportTitle').textContent = `${APP.legInfo ? APP.legInfo.name : ''} 코스`;
   const ids = Object.keys(APP.done);
   const body = document.getElementById('reportBody');
+  const saveBtn = document.getElementById('saveVisitLogBtn');
   if(ids.length===0){
     body.innerHTML = `<p style="text-align:center;color:var(--muted);padding:16px 0;">아직 완료 표시한 곳이 없어요.<br>타임라인에서 ✓ 버튼을 눌러보세요.</p>`;
+    saveBtn.style.display = 'none';
   }else{
     const sorted = ids.map(id=>({id, place:byId(id), time:APP.done[id]})).filter(x=>x.place).sort((a,b)=>a.time.localeCompare(b.time));
-    body.innerHTML = `<p><b>총 ${sorted.length}곳</b> 다녀왔어요! ✨</p>` +
-      sorted.map(x=>`<div class="r-item"><span class="r-time">${x.time}</span> — ${x.place.name}</div>`).join('');
+    body.innerHTML = `<p><b>총 ${sorted.length}곳</b> 다녀왔어요.</p>` +
+      sorted.map(x=>`
+      <div class="r-item" data-place="${x.id}" data-time="${x.time}">
+        <span class="r-time">${x.time}</span><span class="r-name">${x.place.name}</span>
+        <div class="r-form">
+          <div><label>만족도</label>
+            <select class="rf-satisfaction">
+              <option value="">-</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
+            </select>
+          </div>
+          <div><label>예산(원)</label><input class="rf-budget" type="number" min="0" placeholder="0"></div>
+          <div class="r-memo"><label>메모</label><input class="rf-memo" type="text" placeholder="메모"></div>
+          <label class="r-revisit"><input class="rf-revisit" type="checkbox"> 재방문 의사 있음</label>
+        </div>
+      </div>`).join('');
+    saveBtn.style.display = '';
   }
   document.getElementById('reportModal').classList.add('show');
 }
 function closeReport(){ document.getElementById('reportModal').classList.remove('show'); }
+async function saveVisitLog(){
+  const items = document.querySelectorAll('#reportBody .r-item[data-place]');
+  if(!items.length) return;
+  const entries = Array.from(items).map(el=>({
+    place_id: el.dataset.place,
+    visited_at: el.dataset.time,
+    satisfaction: el.querySelector('.rf-satisfaction').value,
+    revisit: el.querySelector('.rf-revisit').checked ? 'Y' : '',
+    budget: el.querySelector('.rf-budget').value,
+    memo: el.querySelector('.rf-memo').value,
+  }));
+  if(DEMO_MODE){ toast('데모 모드에서는 방문 기록이 저장되지 않아요. 시트 연결 후 이용해주세요.'); return; }
+  try{
+    await postAction({action:'logVisits', trip_id:APP.trip, leg_id:APP.leg, entries});
+    toast('방문 기록이 저장됐어요.');
+  }catch(e){ toast('저장 실패 — 잠시 후 다시 시도해주세요.'); }
+}
 function copyReport(){
   const ids = Object.keys(APP.done);
   if(ids.length===0){ alert('완료 표시한 곳이 없어 복사할 내용이 없어요.'); return; }
   const sorted = ids.map(id=>({place:byId(id), time:APP.done[id]})).filter(x=>x.place).sort((a,b)=>a.time.localeCompare(b.time));
   const title = `${APP.tripInfo ? APP.tripInfo.name : ''} ${APP.legInfo ? APP.legInfo.name : ''}`.trim();
-  let text = `[${title} 기록]\n총 ${sorted.length}곳 방문 완료!\n\n`;
+  let text = `[${title} 코스]\n총 ${sorted.length}곳 방문 완료\n\n`;
   sorted.forEach(x=> text += `• ${x.time} - ${x.place.name}\n`);
   navigator.clipboard.writeText(text).then(
     ()=> toast('복사됐어요! 카카오톡에 붙여넣어 공유해보세요.'),
