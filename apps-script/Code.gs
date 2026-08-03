@@ -35,6 +35,7 @@ function doPost(e) {
     else if (payload.action === 'addTrip') result = handleAddTrip(payload);
     else if (payload.action === 'addPlace') result = handleAddPlace(payload);
     else if (payload.action === 'addUser') result = handleAddUser(payload);
+    else if (payload.action === 'whoami') result = handleWhoami(payload);
     else throw new Error('알 수 없는 action: ' + payload.action);
     return respond({ ok: true, result: result });
   } catch (err) {
@@ -191,6 +192,21 @@ function checkUserToken(payload, tripId) {
     throw new Error('이 여행에 대한 권한이 없습니다.');
   }
   return match.user_name || '';
+}
+
+// 로그인한 본인의 토큰으로 본인 정보(이름, 접근 가능 여행)만 조회. 다른 유저 정보는 노출 안 함.
+// 관리자 시크릿 불필요 — 이미 유효한 토큰을 갖고 있는 사람 자신의 조회이기 때문.
+function handleWhoami(payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(USERS_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) throw new Error('등록된 유저가 없습니다.');
+  const rows = readSheetRows(sheet);
+  const token = payload.user_token || '';
+  const match = rows.find(function (r) {
+    return r.token && String(r.token) === token && String(r.active) !== '0' && String(r.active).toUpperCase() !== 'FALSE';
+  });
+  if (!match) throw new Error('유효하지 않은 로그인 정보입니다.');
+  return { user_name: match.user_name || '', allowed_trips: match.allowed_trips || '' };
 }
 
 function getUsersSheet() {

@@ -519,6 +519,8 @@ function handleWriteError(e){
   if(msg.includes('로그인') || msg.includes('권한')){
     toast('로그인이 필요하거나 권한이 없어요.');
     openLogin();
+    // 낙관적으로 반영했던 변경은 실제로 저장 안 됐으니, 서버 상태를 다시 불러와 화면을 되돌림
+    if(APP.trip && APP.leg) enterApp(true);
   }else{
     toast('동기화 실패 — 나중에 새로고침하면 반영됩니다');
   }
@@ -668,16 +670,30 @@ function resetHeaderForPicker(title){
   document.getElementById('catTabs').style.display = 'none';
   document.getElementById('filterBar').style.display = 'none';
 }
-async function showTripPicker(){
-  resetHeaderForPicker('여행을 선택하세요');
-  showLoading();
-  const trips = (await loadTab('trips')).filter(t=> !['0','false','FALSE'].includes(t.active));
+async function fetchWhoami(){
+  if(!CURRENT_USER || DEMO_MODE) return null;
+  try{
+    const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'whoami', user_token: CURRENT_USER.token}),
+    });
+    const data = await res.json();
+    return data.ok ? data.result : null;
+  }catch(e){ return null; }
+}
+function renderTripCards(trips){
   const main = document.getElementById('main');
+  const bannerHtml = CURRENT_USER ? '' : `
+    <div class="card picker-card" onclick="openLogin()" style="border-color:var(--blue); background:var(--blue-bg);">
+      <div class="card-name"><h3 style="color:var(--blue);">로그인하기</h3></div>
+      <div class="desc">로그인하면 내가 접근 가능한 여행만 모아보고, 체크·순서변경도 할 수 있어요.</div>
+    </div>`;
   if(!trips.length){
-    main.innerHTML = `<div class="empty">등록된 여행이 없어요.<br>구글 시트의 Trips 탭을 확인해주세요.</div>`;
+    main.innerHTML = bannerHtml + `<div class="empty">등록된 여행이 없어요.<br>구글 시트의 Trips 탭을 확인해주세요.</div>`;
     return;
   }
-  main.innerHTML = trips.map(t=>{
+  main.innerHTML = bannerHtml + trips.map(t=>{
     const dateRange = t.start_date && t.end_date ? `${t.start_date} ~ ${t.end_date}` : (t.start_date || '');
     return `
     <div class="card picker-card" onclick="location.href='?trip=${encodeURIComponent(t.trip_id)}'">
@@ -686,6 +702,21 @@ async function showTripPicker(){
       ${t.base_name ? `<div class="desc">기준지: ${t.base_name}</div>` : ''}
     </div>`;
   }).join('');
+}
+async function showTripPicker(){
+  resetHeaderForPicker('여행을 선택하세요');
+  showLoading();
+  const allTrips = (await loadTab('trips')).filter(t=> !['0','false','FALSE'].includes(t.active));
+  renderTripCards(allTrips);
+  if(CURRENT_USER){
+    const who = await fetchWhoami();
+    if(who && who.allowed_trips){
+      const allowed = String(who.allowed_trips).split(',').map(s=>s.trim());
+      if(allowed.indexOf('*') < 0){
+        renderTripCards(allTrips.filter(t=>allowed.includes(t.trip_id)));
+      }
+    }
+  }
 }
 async function showLegPicker(trip, legs){
   resetHeaderForPicker('레그를 선택하세요');
