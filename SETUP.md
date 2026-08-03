@@ -16,12 +16,13 @@
 |---|---|---|
 | **Trips** | trip_id, name, base_name, base_lat, base_lng, active, start_date, end_date | 여행 하나당 한 행. `trip_id`는 영문/숫자 고유값(예: `chungju`). `active`를 `0`으로 두면 여행 선택 화면에서 숨김. `start_date`/`end_date`는 선택 입력(형식 자유, 예: `2026-08-01`) — 여행 선택 화면 카드에만 표시됨 |
 | **Legs** | leg_id, trip_id, name, order, base_name, base_lat, base_lng | 레그(1일차/2일차 등) 하나당 한 행. `base_*`를 비우면 Trip의 기준지를 그대로 씀 |
-| **Categories** | trip_id, cat_id, label, icon, order | 여행마다 카테고리를 자유롭게 추가/삭제. `icon` 컬럼은 남겨둬도 되지만 화면에는 쓰이지 않음(라벨 텍스트만 표시) |
+| **Categories** | trip_id, cat_id, label, icon, order | **여행 전체가 공용으로 쓰는 카테고리 라벨 목록**(trip_id 컬럼은 앱이 더 이상 안 씀, 남아있어도 무해). 여행마다 반복 등록할 필요 없이 한 번만 정의해두면 모든 여행에서 재사용됨. 실제로 어떤 카테고리 탭이 뜨는지는 그 여행/레그의 Places에 실제로 쓰인 `categories` 값에서 자동으로 뽑음 — **새 카테고리는 장소에 새 cat_id만 태그하면 바로 탭이 생김**(라벨을 예쁘게 하고 싶으면 이 탭에 `cat_id,label` 한 줄만 추가, 없으면 cat_id 원문이 그대로 라벨로 보임). `icon` 컬럼은 화면에 쓰이지 않음 |
 | **Places** | place_id, trip_id, leg_id, name, categories, tags, lat, lng, hours_open, hours_close, hours_closed_days, desc, flag, google_place_id | 장소 하나당 한 행. `categories`/`tags`는 콤마로 여러 개 가능(예: `food,cafe`), `hours_open`/`hours_close`를 비우면 "24시간·제한없음"으로 표시, `hours_closed_days`는 휴무 요일(0=일~6=토, 콤마 구분). `google_place_id`는 선택 입력 — 채워두면 구글지도 길찾기 링크가 더 정확한 장소를 가리킴(구글맵에서 장소 열고 "공유 → 링크 복사"한 URL 안의 `place_id` 파라미터 값, 또는 [Place ID Finder](https://developers.google.com/maps/documentation/places/web-service/place-id) 도구로 조회) |
 | **State** | trip_id, leg_id, place_id, order_index, done_at, updated_at | 타임라인 순서와 완료 체크. **앱이 자동으로 씁니다 — 직접 입력할 필요 없음** |
-| **VisitLog** | trip_id, leg_id, place_id, visited_at, satisfaction, revisit, budget, memo, logged_at | 방문 후 남긴 만족도·재방문의사·예산·메모 기록. **"코스" 모달에서 "기록 저장"을 누르면 자동으로 추가됩니다 — 쓰기 전용(앱에서 다시 불러와 보여주진 않음)** |
+| **VisitLog** | trip_id, leg_id, place_id, visited_at, satisfaction, revisit, budget, memo, logged_at, user_name | 방문 후 남긴 만족도·재방문의사·예산·메모 기록. **"여행기록" 모달에서 "기록 저장"을 누르면 자동으로 추가됩니다 — 쓰기 전용(앱에서 다시 불러와 보여주진 않음)**. `user_name`은 로그인한 유저가 기록했으면 자동으로 채워짐(로그인 안 했으면 빈 값) |
+| **Users** | user_name, token, allowed_trips, active | *(선택 기능)* 쓰기 권한을 가진 유저 목록. **자세한 내용은 아래 "Users 탭 — 쓰기 권한" 참고. 이 탭은 절대 웹에 게시하지 마세요.** |
 
-새 여행/레그/카테고리/장소를 추가하고 싶으면 언제든 해당 탭에 행을 추가하면 됩니다(코드 수정 불필요).
+새 여행/레그/장소를 추가하고 싶으면 언제든 해당 탭에 행을 추가하면 됩니다(코드 수정 불필요). 카테고리는 위 설명대로 장소에 태그만 하면 자동으로 반영됩니다.
 
 ## 2. 탭을 CSV로 웹에 게시
 
@@ -33,6 +34,8 @@
 4. 나머지 4개 탭(Legs, Categories, Places, State)에 대해 동일하게 반복
 
 > 탭 이름이 아니라 "전체 문서"를 게시하면 안 됩니다. 반드시 탭별로 따로 게시해서 URL 5개를 받아야 합니다.
+>
+> **`Users` 탭은 절대 웹에 게시하지 마세요.** 게시하면 로그인 코드(토큰)가 그대로 공개되어 아무나 다른 사람인 척 쓰기를 할 수 있게 됩니다. 앱은 Users를 CSV로 읽지 않고 Apps Script에서만 직접 확인합니다.
 
 ## 3. Apps Script 웹앱 배포 (쓰기 담당)
 
@@ -57,7 +60,17 @@
 3. 속성: `ADMIN_SECRET`, 값: 원하는 비밀 문자열 (예: 임의의 긴 문자열)
 4. 저장 → 그 값을 저한테 한 번 알려주시면, 이후 장소/여행 추가 요청 시 사용합니다.
 
-`ADMIN_SECRET`을 설정하지 않으면 `addTrip`/`addPlace`는 항상 실패하고(에러 메시지만 반환), 기존 기능(체크·순서변경·방문기록)에는 전혀 영향 없습니다.
+`ADMIN_SECRET`을 설정하지 않으면 `addTrip`/`addPlace`/`addUser`는 항상 실패하고(에러 메시지만 반환), 기존 기능(체크·순서변경·방문기록)에는 전혀 영향 없습니다.
+
+### Users 탭 — 쓰기 권한(선택)
+
+지금은 링크만 있으면 누구나 체크·순서변경·방문기록을 쓸 수 있습니다. 이걸 로그인한 사람만 가능하게 하고 싶으면 `Users` 탭을 씁니다.
+
+- **읽기는 이 기능과 무관하게 항상 공개**입니다 — 구글 시트 "웹에 게시" 자체가 링크 아는 사람은 누구나 볼 수 있게 하는 기능이라, 로그인해도 CSV 원본 URL을 직접 열면 다 보입니다. 이건 구조적 한계라 막을 수 없습니다. Users는 **쓰기만** 막습니다.
+- **`Users` 탭이 비어있으면 지금처럼 완전 오픈으로 동작**합니다(기존 사용자에게 영향 없음). 첫 행을 추가하는 순간부터 로그인 검증이 켜집니다.
+- 컬럼: `user_name`(이름), `token`(개인 코드, ADMIN_SECRET처럼 임의 문자열), `allowed_trips`(콤마로 구분된 trip_id 목록, 모든 여행 허용은 `*`), `active`(0이면 비활성화)
+- 유저 추가는 `addUser` 액션으로 합니다(관리자 시크릿 필요) — "OO 이름으로 유저 추가해줘, △△ 여행만 접근 가능하게"라고 요청하시면 코드를 생성해서 추가해드립니다. 생성된 이름+코드를 해당 유저에게 개인적으로 알려주세요(카톡 등) — 이 코드가 곧 로그인 비밀번호 역할입니다.
+- 앱 헤더의 "로그인" 버튼을 누르면 이름/코드를 입력하는 간단한 창이 뜹니다. 한 번 입력하면 브라우저에 저장돼서 다음부터 자동으로 로그인 상태 유지됩니다.
 
 ## 4. `index.html`에 URL 채워넣기
 
@@ -101,6 +114,7 @@ const CONFIG = {
 - [ ] 모바일에서 접속해 헤더의 위치 아이콘("현재 위치로") 눌렀을 때 권한 팝업이 뜨는지 확인 (HTTP면 안 뜸 → HTTPS 배포 확인, 사파리는 특히 팝업이 늦게/안 뜨는 경우가 있어 10초 정도 기다려볼 것)
 - [ ] 코스 화면에서 순서 변경/체크/삭제 후 다른 기기(또는 시크릿 창)에서 새로고침해 State 탭에 반영됐는지 확인
 - [ ] "여행기록" 모달에서 만족도/예산/메모 입력 후 "기록 저장" → VisitLog 탭에 행이 추가됐는지 확인
+- [ ] (Users 탭을 쓰기로 했다면) Users가 비어있을 때 기존처럼 체크/순서변경이 되는지 먼저 확인 → 유저 한 명 추가 후 그 코드로 로그인해서 체크 → VisitLog에 user_name이 찍히는지 → 권한 없는 여행에서 쓰려고 하면 거부되는지 확인
 
 ## 캐싱 동작
 

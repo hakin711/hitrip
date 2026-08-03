@@ -32,6 +32,8 @@
   .h-icon{background:#fff; border:1px solid var(--border); border-radius:9px; padding:7px; font-size:14px;
     display:flex; align-items:center; justify-content:center; color:var(--muted);}
   .h-icon svg{width:18px; height:18px; display:block;}
+  .h-login{background:#fff; border:1px solid var(--border); border-radius:9px; padding:8px 10px;
+    font-size:12px; font-weight:700; color:var(--text); white-space:nowrap; max-width:84px; overflow:hidden; text-overflow:ellipsis;}
 
   .banner{background:var(--amber-bg); color:#8a5a1e; font-size:12px; padding:9px 12px; border-radius:10px;
     margin:10px 0; line-height:1.5;}
@@ -165,6 +167,7 @@
   <div class="h-top">
     <h1 id="pageTitle">라이브 여행 가이드</h1>
     <div class="h-actions">
+      <button class="h-login" id="loginBtn" onclick="onLoginBtnClick()">로그인</button>
       <button class="h-icon" id="homeBtn" onclick="goHome()" title="여행 선택으로" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
       </button>
@@ -213,6 +216,22 @@
       <button class="mbtn save" id="saveVisitLogBtn" onclick="saveVisitLog()" style="display:none;">기록 저장</button>
       <button class="mbtn primary" onclick="copyReport()">카톡용 텍스트 복사</button>
       <button class="mbtn secondary" onclick="closeReport()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="loginModal">
+  <div class="modal">
+    <div class="m-head"><h2>로그인</h2><span onclick="closeLogin()" style="cursor:pointer;">✕</span></div>
+    <div class="m-body">
+      <div class="r-form" style="grid-template-columns:1fr;">
+        <div><label>이름</label><input type="text" id="loginName" placeholder="이름"></div>
+        <div><label>코드</label><input type="text" id="loginToken" placeholder="코드"></div>
+      </div>
+    </div>
+    <div class="m-foot">
+      <button class="mbtn primary" onclick="submitLogin()">확인</button>
+      <button class="mbtn secondary" onclick="closeLogin()">취소</button>
     </div>
   </div>
 </div>
@@ -453,6 +472,57 @@ let APP = {
   view:'timeline', category:'all', baseRadius:0, locRadius:0, userLoc:null,
   order:[], done:{},
 };
+let CATEGORY_LABELS = {};
+let CURRENT_USER = null;
+
+function loadUser(){
+  try{ CURRENT_USER = JSON.parse(localStorage.getItem('htrip_user')); }catch(e){ CURRENT_USER = null; }
+}
+function saveUser(u){
+  CURRENT_USER = u;
+  try{ localStorage.setItem('htrip_user', JSON.stringify(u)); }catch(e){}
+}
+function logoutUser(){
+  CURRENT_USER = null;
+  try{ localStorage.removeItem('htrip_user'); }catch(e){}
+  updateLoginBtn();
+}
+function updateLoginBtn(){
+  const btn = document.getElementById('loginBtn');
+  if(!btn) return;
+  btn.textContent = CURRENT_USER ? CURRENT_USER.name : '로그인';
+}
+function onLoginBtnClick(){
+  if(CURRENT_USER){
+    if(confirm(`${CURRENT_USER.name}님으로 로그인되어 있어요. 로그아웃할까요?`)) logoutUser();
+    return;
+  }
+  openLogin();
+}
+function openLogin(){
+  document.getElementById('loginName').value = '';
+  document.getElementById('loginToken').value = '';
+  document.getElementById('loginModal').classList.add('show');
+}
+function closeLogin(){ document.getElementById('loginModal').classList.remove('show'); }
+function submitLogin(){
+  const name = document.getElementById('loginName').value.trim();
+  const token = document.getElementById('loginToken').value.trim();
+  if(!name || !token){ alert('이름과 코드를 모두 입력해주세요.'); return; }
+  saveUser({name, token});
+  updateLoginBtn();
+  closeLogin();
+  toast(`${name}님으로 로그인했어요.`);
+}
+function handleWriteError(e){
+  const msg = String((e && e.message) || e);
+  if(msg.includes('로그인') || msg.includes('권한')){
+    toast('로그인이 필요하거나 권한이 없어요.');
+    openLogin();
+  }else{
+    toast('동기화 실패 — 나중에 새로고침하면 반영됩니다');
+  }
+}
 
 function getParams(){
   const p = new URLSearchParams(location.search);
@@ -500,6 +570,8 @@ function showErrorScreen(err){
 }
 
 async function init(){
+  loadUser();
+  updateLoginBtn();
   if(DEMO_MODE){
     document.getElementById('demoBanner').style.display = 'block';
   }
@@ -540,7 +612,8 @@ async function enterApp(force){
     APP.trips = trips; APP.legs = legs;
     APP.tripInfo = trips.find(t=>t.trip_id===APP.trip);
     APP.legInfo = legs.find(l=>l.leg_id===APP.leg && l.trip_id===APP.trip);
-    APP.categories = categories.filter(c=>c.trip_id===APP.trip).sort((a,b)=>Number(a.order)-Number(b.order));
+    APP.categories = categories;
+    CATEGORY_LABELS = buildCategoryLabels(categories);
     APP.places = places.filter(p=>p.trip_id===APP.trip && p.leg_id===APP.leg).map(normalizePlace);
     deriveOrderAndDone(stateRows.filter(s=>s.trip_id===APP.trip && s.leg_id===APP.leg));
     if(DEMO_MODE) loadDemoLocal();
@@ -565,13 +638,23 @@ function renderLegTabs(){
     el.style.display = 'none';
   }
 }
+function buildCategoryLabels(rows){
+  const map = {};
+  rows.forEach(r=>{
+    if(!r.cat_id) return;
+    map[r.cat_id] = { label: r.label || r.cat_id, order: Number(r.order) || 999 };
+  });
+  return map;
+}
 function renderCatTabs(){
-  const cats = [{cat_id:'all', label:'전체'}, ...APP.categories];
+  const used = [...new Set(APP.places.flatMap(p=>p.categories))];
+  used.sort((a,b)=> (CATEGORY_LABELS[a] ? CATEGORY_LABELS[a].order : 999) - (CATEGORY_LABELS[b] ? CATEGORY_LABELS[b].order : 999));
+  const cats = [{cat_id:'all', label:'전체'}, ...used.map(id=>({cat_id:id, label:catLabel(id)}))];
   document.getElementById('catTabs').innerHTML = cats.map(c=>
     `<button class="cattab ${APP.category===c.cat_id?'active':''}" data-cat="${c.cat_id}" onclick="setCategory('${c.cat_id}')">${c.label}</button>`
   ).join('');
 }
-function catLabel(id){ const c=APP.categories.find(c=>c.cat_id===id); return c ? c.label : id; }
+function catLabel(id){ return CATEGORY_LABELS[id] ? CATEGORY_LABELS[id].label : id; }
 
 /* ===================== TRIP / LEG PICKERS ===================== */
 function resetHeaderForPicker(title){
@@ -747,23 +830,27 @@ function requestLocation(){
 }
 
 async function postAction(payload){
+  const withUser = Object.assign({}, payload, { user_token: CURRENT_USER ? CURRENT_USER.token : '' });
   const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify(payload),
+    body: JSON.stringify(withUser),
   });
   if(!res.ok) throw new Error('write failed');
+  const data = await res.json();
+  if(!data.ok) throw new Error(data.error || 'write failed');
   try{ localStorage.removeItem(CACHE_PREFIX+'state'); }catch(e){}
+  return data;
 }
 async function syncOrder(){
   if(DEMO_MODE){ saveDemoLocal(); return; }
   try{ await postAction({action:'setOrder', trip_id:APP.trip, leg_id:APP.leg, order:APP.order}); }
-  catch(e){ toast('동기화 실패 — 나중에 새로고침하면 반영됩니다'); }
+  catch(e){ handleWriteError(e); }
 }
 async function syncDone(id){
   if(DEMO_MODE){ saveDemoLocal(); return; }
   try{ await postAction({action:'toggleDone', trip_id:APP.trip, leg_id:APP.leg, place_id:id, done_at: APP.done[id]||''}); }
-  catch(e){ toast('동기화 실패 — 나중에 새로고침하면 반영됩니다'); }
+  catch(e){ handleWriteError(e); }
 }
 function removeFromTimeline(id){
   const i = APP.order.indexOf(id);
@@ -848,7 +935,7 @@ async function saveVisitLog(){
   try{
     await postAction({action:'logVisits', trip_id:APP.trip, leg_id:APP.leg, entries});
     toast('방문 기록이 저장됐어요.');
-  }catch(e){ toast('저장 실패 — 잠시 후 다시 시도해주세요.'); }
+  }catch(e){ handleWriteError(e); }
 }
 function copyReport(){
   const ids = Object.keys(APP.done);

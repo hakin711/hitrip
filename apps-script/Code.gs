@@ -6,15 +6,22 @@
  * 읽기는 각 탭을 "웹에 게시(CSV)"해서 index.html이 직접 fetch합니다.
  * 이 스크립트는 타임라인 순서(order_index)·완료 체크(done_at)를 State 탭에,
  * 방문 기록(만족도·재방문·예산·메모)을 VisitLog 탭에 기록합니다.
- * addTrip/addPlace는 관리자 전용 — 스크립트 속성의 ADMIN_SECRET과 일치해야 동작합니다.
+ * addTrip/addPlace/addUser는 관리자 전용 — 스크립트 속성의 ADMIN_SECRET과 일치해야 동작합니다.
  * (프로젝트 설정 → 스크립트 속성에서 직접 등록, 소스코드에는 절대 하드코딩하지 않습니다.)
+ *
+ * Users 탭이 비어있으면 쓰기(setOrder/toggleDone/logVisits)는 지금처럼 완전 오픈으로 동작합니다.
+ * Users 탭에 행이 생기는 순간부터 user_token 검증이 자동으로 켜집니다. Users 탭은 토큰이
+ * 그대로 노출되므로 "웹에 게시" 절대 금지 — Apps Script에서만 읽습니다.
  */
 
 const STATE_SHEET_NAME = 'State';
 const HEADERS = ['trip_id', 'leg_id', 'place_id', 'order_index', 'done_at', 'updated_at'];
 
 const VISITLOG_SHEET_NAME = 'VisitLog';
-const VISITLOG_HEADERS = ['trip_id', 'leg_id', 'place_id', 'visited_at', 'satisfaction', 'revisit', 'budget', 'memo', 'logged_at'];
+const VISITLOG_HEADERS = ['trip_id', 'leg_id', 'place_id', 'visited_at', 'satisfaction', 'revisit', 'budget', 'memo', 'logged_at', 'user_name'];
+
+const USERS_SHEET_NAME = 'Users';
+const USERS_HEADERS = ['user_name', 'token', 'allowed_trips', 'active'];
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -27,6 +34,7 @@ function doPost(e) {
     else if (payload.action === 'logVisits') result = handleLogVisits(payload);
     else if (payload.action === 'addTrip') result = handleAddTrip(payload);
     else if (payload.action === 'addPlace') result = handleAddPlace(payload);
+    else if (payload.action === 'addUser') result = handleAddUser(payload);
     else throw new Error('알 수 없는 action: ' + payload.action);
     return respond({ ok: true, result: result });
   } catch (err) {
@@ -54,7 +62,7 @@ function getStateSheet() {
   return sheet;
 }
 
-function readStateRows(sheet) {
+function readSheetRows(sheet) {
   const values = sheet.getDataRange().getValues();
   if (values.length < 2) return [];
   const header = values[0];
@@ -73,8 +81,9 @@ function handleSetOrder(payload) {
   if (!trip_id || !leg_id || !Array.isArray(order)) {
     throw new Error('setOrder requires trip_id, leg_id, order[]');
   }
+  checkUserToken(payload, trip_id);
   const sheet = getStateSheet();
-  const rows = readStateRows(sheet);
+  const rows = readSheetRows(sheet);
 
   const doneMap = {};
   rows.forEach(function (r) {
@@ -107,8 +116,9 @@ function handleToggleDone(payload) {
   if (!trip_id || !leg_id || !place_id) {
     throw new Error('toggleDone requires trip_id, leg_id, place_id');
   }
+  checkUserToken(payload, trip_id);
   const sheet = getStateSheet();
-  const rows = readStateRows(sheet);
+  const rows = readSheetRows(sheet);
   const now = new Date().toISOString();
   const existing = rows.find(function (r) {
     return r.trip_id === trip_id && r.leg_id === leg_id && r.place_id === place_id;
@@ -132,6 +142,12 @@ function getVisitLogSheet() {
   if (!sheet) {
     sheet = ss.insertSheet(VISITLOG_SHEET_NAME);
     sheet.appendRow(VISITLOG_HEADERS);
+    return sheet;
+  }
+  // 기존에 만들어둔 VisitLog 탭에 user_name 컬럼이 없으면 자동으로 끝에 추가(수동 수정 불필요)
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  if (header.indexOf('user_name') < 0) {
+    sheet.getRange(1, header.length + 1).setValue('user_name');
   }
   return sheet;
 }
@@ -143,16 +159,64 @@ function handleLogVisits(payload) {
   if (!trip_id || !leg_id || !Array.isArray(entries) || !entries.length) {
     throw new Error('logVisits requires trip_id, leg_id, entries[]');
   }
+  const userName = checkUserToken(payload, trip_id);
   const sheet = getVisitLogSheet();
   const now = new Date().toISOString();
   const rows = entries.map(function (en) {
-    return [trip_id, leg_id, en.place_id, en.visited_at || '', en.satisfaction || '', en.revisit || '', en.budget || '', en.memo || '', now];
+    return [trip_id, leg_id, en.place_id, en.visited_at || '', en.satisfaction || '', en.revisit || '', en.budget || '', en.memo || '', now, userName || ''];
   });
   const startRow = sheet.getLastRow() + 1;
   // visited_at도 "12:00" 같은 문자열이라 done_at과 동일하게 텍스트 서식 고정 필요
   sheet.getRange(startRow, VISITLOG_HEADERS.indexOf('visited_at') + 1, rows.length, 1).setNumberFormat('@');
   sheet.getRange(startRow, 1, rows.length, VISITLOG_HEADERS.length).setValues(rows);
   return { count: rows.length };
+}
+
+// ===================== 쓰기 권한 (Users 탭) =====================
+// Users 탭이 없거나 비어있으면 통과(오픈 모드, 기존 사용자와 하위호환).
+// Users 탭에 행이 있으면 payload.user_token이 유효하고 해당 trip_id에 접근 권한이
+// 있는지 검사합니다. 통과 시 user_name을 반환(로그 기록용), 오픈 모드일 땐 빈 문자열.
+function checkUserToken(payload, tripId) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(USERS_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return '';
+  const rows = readSheetRows(sheet);
+  const token = payload.user_token || '';
+  const match = rows.find(function (r) {
+    return r.token && String(r.token) === token && String(r.active) !== '0' && String(r.active).toUpperCase() !== 'FALSE';
+  });
+  if (!match) throw new Error('로그인이 필요하거나 유효하지 않은 로그인 정보입니다.');
+  const allowed = String(match.allowed_trips || '').split(',').map(function (s) { return s.trim(); });
+  if (allowed.indexOf('*') < 0 && allowed.indexOf(tripId) < 0) {
+    throw new Error('이 여행에 대한 권한이 없습니다.');
+  }
+  return match.user_name || '';
+}
+
+function getUsersSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(USERS_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(USERS_SHEET_NAME);
+    sheet.appendRow(USERS_HEADERS);
+  }
+  return sheet;
+}
+
+// 관리자 전용: 유저(이름+토큰+접근가능 여행목록) 등록
+function handleAddUser(payload) {
+  checkSecret(payload);
+  const user = payload.user;
+  if (!user || !user.user_name || !user.token) {
+    throw new Error('addUser requires user.user_name, user.token');
+  }
+  const sheet = getUsersSheet();
+  if (columnValues(sheet, 'token').indexOf(user.token) >= 0) {
+    throw new Error('이미 존재하는 token입니다.');
+  }
+  if (user.active == null) user.active = '1';
+  appendRowByHeader(sheet, user);
+  return { ok: true };
 }
 
 // ===================== 관리자 전용: 여행/장소 추가 =====================
