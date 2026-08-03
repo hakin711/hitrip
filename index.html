@@ -478,12 +478,21 @@ let APP = {
 let CATEGORY_LABELS = {};
 let CURRENT_USER = null;
 
+const LOGIN_TTL_MS = 7*24*60*60*1000; // 로그인 유지 기간: 1주일
 function loadUser(){
-  try{ CURRENT_USER = JSON.parse(localStorage.getItem('htrip_user')); }catch(e){ CURRENT_USER = null; }
+  try{
+    const u = JSON.parse(localStorage.getItem('htrip_user'));
+    if(u && u.loggedInAt && Date.now() - u.loggedInAt > LOGIN_TTL_MS){
+      localStorage.removeItem('htrip_user');
+      CURRENT_USER = null;
+    }else{
+      CURRENT_USER = u;
+    }
+  }catch(e){ CURRENT_USER = null; }
 }
 function saveUser(u){
-  CURRENT_USER = u;
-  try{ localStorage.setItem('htrip_user', JSON.stringify(u)); }catch(e){}
+  CURRENT_USER = Object.assign({loggedInAt: Date.now()}, u);
+  try{ localStorage.setItem('htrip_user', JSON.stringify(CURRENT_USER)); }catch(e){}
 }
 function logoutUser(){
   CURRENT_USER = null;
@@ -720,17 +729,16 @@ async function showTripPicker(){
     return;
   }
   showLoading();
-  const allTrips = (await loadTab('trips')).filter(t=> !['0','false','FALSE'].includes(t.active));
-  renderTripCards(allTrips);
-  if(CURRENT_USER){
-    const who = await fetchWhoami();
-    if(who && who.allowed_trips){
-      const allowed = String(who.allowed_trips).split(',').map(s=>s.trim());
-      if(allowed.indexOf('*') < 0){
-        renderTripCards(allTrips.filter(t=>allowed.includes(t.trip_id)));
-      }
-    }
+  const [allTrips, who] = await Promise.all([
+    loadTab('trips').then(rows => rows.filter(t=> !['0','false','FALSE'].includes(t.active))),
+    fetchWhoami(),
+  ]);
+  let trips = allTrips;
+  if(CURRENT_USER && who && who.allowed_trips){
+    const allowed = String(who.allowed_trips).split(',').map(s=>s.trim());
+    if(allowed.indexOf('*') < 0) trips = allTrips.filter(t=>allowed.includes(t.trip_id));
   }
+  renderTripCards(trips);
 }
 async function showLegPicker(trip, legs){
   resetHeaderForPicker('레그를 선택하세요');
@@ -988,7 +996,14 @@ function copyReport(){
   const sorted = ids.map(id=>({place:byId(id), time:APP.done[id]})).filter(x=>x.place).sort((a,b)=>a.time.localeCompare(b.time));
   const title = `${APP.tripInfo ? APP.tripInfo.name : ''} ${APP.legInfo ? APP.legInfo.name : ''}`.trim();
   let text = `[${title} 여행기록]\n총 ${sorted.length}곳 방문 완료\n\n`;
-  sorted.forEach(x=> text += `• ${x.time} - ${x.place.name}\n`);
+  let totalBudget = 0;
+  sorted.forEach(x=>{
+    const item = document.querySelector(`#reportBody .r-item[data-place="${x.place.id}"]`);
+    const budget = item ? Number(item.querySelector('.rf-budget').value) || 0 : 0;
+    totalBudget += budget;
+    text += `• ${x.time} - ${x.place.name}${budget ? ` (${budget.toLocaleString()}원)` : ''}\n`;
+  });
+  if(totalBudget>0) text += `\n총 예산: ${totalBudget.toLocaleString()}원\n`;
   navigator.clipboard.writeText(text).then(
     ()=> toast('복사됐어요! 카카오톡에 붙여넣어 공유해보세요.'),
     ()=> alert('복사에 실패했어요. 직접 선택해서 복사해주세요.')

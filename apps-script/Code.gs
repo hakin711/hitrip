@@ -9,9 +9,10 @@
  * addTrip/addPlace/addUser는 관리자 전용 — 스크립트 속성의 ADMIN_SECRET과 일치해야 동작합니다.
  * (프로젝트 설정 → 스크립트 속성에서 직접 등록, 소스코드에는 절대 하드코딩하지 않습니다.)
  *
- * Users 탭이 비어있으면 쓰기(setOrder/toggleDone/logVisits)는 지금처럼 완전 오픈으로 동작합니다.
- * Users 탭에 행이 생기는 순간부터 user_token 검증이 자동으로 켜집니다. Users 탭은 토큰이
- * 그대로 노출되므로 "웹에 게시" 절대 금지 — Apps Script에서만 읽습니다.
+ * 코스 추가/순서변경/완료체크(setOrder/toggleDone)는 로그인 여부와 무관하게 항상 열려있습니다.
+ * 방문 기록 저장(logVisits)만 로그인을 확인합니다 — Users 탭이 비어있으면 이것도 오픈(하위호환),
+ * 채워지면 그 즉시 로그인해야 저장되고 VisitLog에 user_name이 함께 기록됩니다.
+ * Users 탭은 토큰이 그대로 노출되므로 "웹에 게시" 절대 금지 — Apps Script에서만 읽습니다.
  */
 
 const STATE_SHEET_NAME = 'State';
@@ -82,7 +83,6 @@ function handleSetOrder(payload) {
   if (!trip_id || !leg_id || !Array.isArray(order)) {
     throw new Error('setOrder requires trip_id, leg_id, order[]');
   }
-  checkUserToken(payload, trip_id);
   const sheet = getStateSheet();
   const rows = readSheetRows(sheet);
 
@@ -117,7 +117,6 @@ function handleToggleDone(payload) {
   if (!trip_id || !leg_id || !place_id) {
     throw new Error('toggleDone requires trip_id, leg_id, place_id');
   }
-  checkUserToken(payload, trip_id);
   const sheet = getStateSheet();
   const rows = readSheetRows(sheet);
   const now = new Date().toISOString();
@@ -173,8 +172,8 @@ function handleLogVisits(payload) {
   return { count: rows.length };
 }
 
-// ===================== 쓰기 권한 (Users 탭) =====================
-// Users 탭이 없거나 비어있으면 통과(오픈 모드, 기존 사용자와 하위호환).
+// ===================== 로그인 확인 (Users 탭) — 방문 기록(logVisits) 전용 =====================
+// Users 탭이 없거나 비어있으면 통과(오픈 모드, 하위호환).
 // Users 탭에 행이 있으면 payload.user_token이 유효하고 해당 trip_id에 접근 권한이
 // 있는지 검사합니다. 통과 시 user_name을 반환(로그 기록용), 오픈 모드일 땐 빈 문자열.
 function checkUserToken(payload, tripId) {
