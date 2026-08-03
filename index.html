@@ -251,6 +251,9 @@ const CONFIG = {
     state:      'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ2YImfw1WZ-Xqp9z8Mb6FcxuAsBR48xn5uSpllgytWSNhJRnZAqAGlWkshfhNlUi6Obs6UnD4lqrX2/pub?gid=211784067&single=true&output=csv',
   },
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzsELNRcfgybpYthbye4FOiQrBLmledcGkUR2QKBpp6X5CMUelzKJkYOY3rUAFY7Bim/exec',
+  // true로 두면 여행 선택 화면에서 로그인하기 전엔 여행 목록을 아예 안 보여줌(로그인 카드만 표시).
+  // 데모 모드에서는 이 값과 무관하게 항상 여행 목록을 보여줍니다.
+  REQUIRE_LOGIN_TO_BROWSE: true,
 };
 const DEMO_MODE = !CONFIG.SHEET_CSV.trips || !CONFIG.SHEET_CSV.places;
 
@@ -486,6 +489,7 @@ function logoutUser(){
   CURRENT_USER = null;
   try{ localStorage.removeItem('htrip_user'); }catch(e){}
   updateLoginBtn();
+  if(!APP.trip) showTripPicker();
 }
 function updateLoginBtn(){
   const btn = document.getElementById('loginBtn');
@@ -513,6 +517,7 @@ function submitLogin(){
   updateLoginBtn();
   closeLogin();
   toast(`${name}님으로 로그인했어요.`);
+  if(!APP.trip) showTripPicker();
 }
 function handleWriteError(e){
   const msg = String((e && e.message) || e);
@@ -682,13 +687,16 @@ async function fetchWhoami(){
     return data.ok ? data.result : null;
   }catch(e){ return null; }
 }
+function loginBannerHtml(desc){
+  return `
+    <div class="card picker-card" onclick="openLogin()" style="cursor:pointer; border-color:var(--blue); background:var(--blue-bg);">
+      <div class="card-name"><h3 style="color:var(--blue);">로그인하기</h3></div>
+      <div class="desc">${desc}</div>
+    </div>`;
+}
 function renderTripCards(trips){
   const main = document.getElementById('main');
-  const bannerHtml = CURRENT_USER ? '' : `
-    <div class="card picker-card" onclick="openLogin()" style="border-color:var(--blue); background:var(--blue-bg);">
-      <div class="card-name"><h3 style="color:var(--blue);">로그인하기</h3></div>
-      <div class="desc">로그인하면 내가 접근 가능한 여행만 모아보고, 체크·순서변경도 할 수 있어요.</div>
-    </div>`;
+  const bannerHtml = CURRENT_USER ? '' : loginBannerHtml('로그인하면 내가 접근 가능한 여행만 모아보고, 체크·순서변경도 할 수 있어요.');
   if(!trips.length){
     main.innerHTML = bannerHtml + `<div class="empty">등록된 여행이 없어요.<br>구글 시트의 Trips 탭을 확인해주세요.</div>`;
     return;
@@ -705,6 +713,12 @@ function renderTripCards(trips){
 }
 async function showTripPicker(){
   resetHeaderForPicker('여행을 선택하세요');
+  // 로그인해야 목록을 보여주는 배포(CONFIG.REQUIRE_LOGIN_TO_BROWSE)에서는 로그인 전까지
+  // 시트를 아예 안 불러오고 로그인 카드만 보여줌. 데모 모드는 항상 예외.
+  if(CONFIG.REQUIRE_LOGIN_TO_BROWSE && !DEMO_MODE && !CURRENT_USER){
+    document.getElementById('main').innerHTML = loginBannerHtml('로그인하면 내가 접근 가능한 여행을 볼 수 있어요.');
+    return;
+  }
   showLoading();
   const allTrips = (await loadTab('trips')).filter(t=> !['0','false','FALSE'].includes(t.active));
   renderTripCards(allTrips);
