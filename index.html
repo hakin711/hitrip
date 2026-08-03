@@ -630,7 +630,11 @@ async function enterApp(force){
     APP.legInfo = legs.find(l=>l.leg_id===APP.leg && l.trip_id===APP.trip);
     APP.categories = categories;
     CATEGORY_LABELS = buildCategoryLabels(categories);
-    APP.places = places.filter(p=>p.trip_id===APP.trip && p.leg_id===APP.leg).map(normalizePlace);
+    APP.places = places.filter(p=>{
+      if(p.trip_id !== APP.trip) return false;
+      const legs = String(p.leg_id||'').split(',').map(s=>s.trim());
+      return legs.includes(APP.leg);
+    }).map(normalizePlace);
     deriveOrderAndDone(stateRows.filter(s=>s.trip_id===APP.trip && s.leg_id===APP.leg));
     if(DEMO_MODE) loadDemoLocal();
 
