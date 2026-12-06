@@ -535,6 +535,8 @@ function logoutUser(){
 // 서버(whoami)로 토큰을 확인하고 {user_name, allowed_trips}를 돌려준다. 거부되면 kind='server' 오류.
 async function callWhoami(token){
   const data = await postAction({action:'whoami'}, token);
+  // 올바른 whoami 응답이면 user_name이 있다. 없으면 서버 스크립트가 다른/깨진 버전이라는 뜻.
+  if(!data.result || data.result.user_name === undefined) throw writeError('http', '서버(Apps Script) 응답이 올바르지 않아요.');
   return data.result;
 }
 // 저장된 로그인의 이름/허용 여행을 서버 값으로 갱신. 값이 바뀌었으면 true.
