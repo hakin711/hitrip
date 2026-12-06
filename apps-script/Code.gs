@@ -10,7 +10,7 @@
  * (프로젝트 설정 → 스크립트 속성에서 직접 등록, 소스코드에는 절대 하드코딩하지 않습니다.)
  *
  * 코스 추가/순서변경/완료체크(setOrder/toggleDone)는 로그인 여부와 무관하게 항상 열려있습니다.
- * 방문 기록 저장(logVisits)만 로그인을 확인합니다 — Users 탭이 비어있으면 이것도 오픈(하위호환),
+ * 방문 기록 저장·조회(logVisits/getMyVisits)만 로그인을 확인합니다 — Users 탭이 비어있으면 이것도 오픈(하위호환),
  * 채워지면 그 즉시 로그인해야 저장되고 VisitLog에 user_name이 함께 기록됩니다.
  * Users 탭은 토큰이 그대로 노출되므로 "웹에 게시" 절대 금지 — Apps Script에서만 읽습니다.
  */
@@ -19,7 +19,11 @@ const STATE_SHEET_NAME = 'State';
 const HEADERS = ['trip_id', 'leg_id', 'place_id', 'order_index', 'done_at', 'updated_at'];
 
 const VISITLOG_SHEET_NAME = 'VisitLog';
-const VISITLOG_HEADERS = ['trip_id', 'leg_id', 'place_id', 'visited_at', 'satisfaction', 'revisit', 'budget', 'memo', 'logged_at', 'user_name'];
+const VISITLOG_HEADERS = ['trip_id', 'leg_id', 'place_id', 'visited_at', 'satisfaction', 'revisit', 'budget', 'memo', 'logged_at', 'user_name', 'updated_at'];
+
+// 시트가 값을 시간/숫자로 자동 변환하지 않도록 텍스트 서식으로 고정할 컬럼
+// (영업시간 "09:30"의 앞자리 0, 토큰 "007123" 등이 지워지는 것을 막음)
+const TEXT_COLUMNS = ['hours_open', 'hours_close', 'hours_closed_days', 'token'];
 
 const USERS_SHEET_NAME = 'Users';
 const USERS_HEADERS = ['user_name', 'token', 'allowed_trips', 'active'];
@@ -33,6 +37,7 @@ function doPost(e) {
     if (payload.action === 'setOrder') result = handleSetOrder(payload);
     else if (payload.action === 'toggleDone') result = handleToggleDone(payload);
     else if (payload.action === 'logVisits') result = handleLogVisits(payload);
+    else if (payload.action === 'getMyVisits') result = handleGetMyVisits(payload);
     else if (payload.action === 'addTrip') result = handleAddTrip(payload);
     else if (payload.action === 'addPlace') result = handleAddPlace(payload);
     else if (payload.action === 'addUser') result = handleAddUser(payload);
@@ -173,16 +178,32 @@ function getVisitLogSheet() {
     sheet.appendRow(VISITLOG_HEADERS);
     return sheet;
   }
-  // 기존에 만들어둔 VisitLog 탭에 user_name 컬럼이 없으면 자동으로 끝에 추가(수동 수정 불필요)
+  // 기존에 만들어둔 VisitLog 탭에 빠진 컬럼(user_name, updated_at 등)은 자동으로 끝에 추가(수동 수정 불필요)
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  if (header.indexOf('user_name') < 0) {
-    sheet.getRange(1, header.length + 1).setValue('user_name');
-  }
+  VISITLOG_HEADERS.forEach(function (h) {
+    if (header.indexOf(h) < 0) {
+      header.push(h);
+      sheet.getRange(1, header.length).setValue(h);
+    }
+  });
   return sheet;
 }
 
-// 코스(완료 항목) 모달에서 입력한 만족도/재방문/예산/메모를 방문당 한 행씩 VisitLog에 추가합니다.
-// 쓰기 전용 — 기존 기록을 수정하거나 다시 불러오는 기능은 없습니다.
+// 시트의 실제 헤더 순서대로 행 배열을 만든다 (컬럼 순서가 코드 상수와 달라도 안전).
+function rowByHeader(header, obj) {
+  return header.map(function (h) { return obj[h] != null ? obj[h] : ''; });
+}
+
+// 이 사용자의 이 여행·레그 방문 기록 (사용자별로 격리: 다른 사람 기록은 반환하지 않음)
+function ownVisitRows(sheet, userName, tripId, legId) {
+  return readSheetRows(sheet).filter(function (r) {
+    return String(r.user_name || '') === userName && String(r.trip_id) === tripId && String(r.leg_id) === legId;
+  });
+}
+
+// 코스(완료 항목) 모달에서 입력한 만족도/재방문/예산/메모를 VisitLog에 저장합니다.
+// (사용자, trip, leg, place) 기준으로 이미 있으면 그 행을 갱신하고, 없으면 새 행을 추가합니다.
+// 같은 장소를 다시 저장해도 행이 늘어나지 않습니다.
 function handleLogVisits(payload) {
   const trip_id = payload.trip_id, leg_id = payload.leg_id, entries = payload.entries;
   if (!trip_id || !leg_id || !Array.isArray(entries) || !entries.length) {
@@ -190,15 +211,53 @@ function handleLogVisits(payload) {
   }
   const userName = checkUserToken(payload, trip_id);
   const sheet = getVisitLogSheet();
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const timeCol = header.indexOf('visited_at') + 1; // "12:00"을 시간으로 자동 변환하지 못하게 이 열만 텍스트 고정
+  const existing = {};
+  ownVisitRows(sheet, userName, trip_id, leg_id).forEach(function (r) { existing[r.place_id] = r; });
+
   const now = new Date().toISOString();
-  const rows = entries.map(function (en) {
-    return [trip_id, leg_id, en.place_id, en.visited_at || '', en.satisfaction || '', en.revisit || '', en.budget || '', en.memo || '', now, userName || ''];
+  const fresh = [];
+  let updated = 0;
+  entries.forEach(function (en) {
+    const rec = {
+      trip_id: trip_id, leg_id: leg_id, place_id: en.place_id,
+      visited_at: en.visited_at || '', satisfaction: en.satisfaction || '', revisit: en.revisit || '',
+      budget: en.budget || '', memo: en.memo || '', user_name: userName, updated_at: now,
+    };
+    const old = existing[en.place_id];
+    if (old) {
+      rec.logged_at = old.logged_at; // 최초 기록 시각은 유지
+      sheet.getRange(old.__row, timeCol).setNumberFormat('@');
+      sheet.getRange(old.__row, 1, 1, header.length).setValues([rowByHeader(header, rec)]);
+      updated++;
+    } else {
+      rec.logged_at = now;
+      fresh.push(rowByHeader(header, rec));
+    }
   });
-  const startRow = sheet.getLastRow() + 1;
-  // visited_at도 "12:00" 같은 문자열이라 done_at과 동일하게 텍스트 서식 고정 필요
-  sheet.getRange(startRow, VISITLOG_HEADERS.indexOf('visited_at') + 1, rows.length, 1).setNumberFormat('@');
-  sheet.getRange(startRow, 1, rows.length, VISITLOG_HEADERS.length).setValues(rows);
-  return { count: rows.length };
+  if (fresh.length) {
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, timeCol, fresh.length, 1).setNumberFormat('@');
+    sheet.getRange(startRow, 1, fresh.length, header.length).setValues(fresh);
+  }
+  return { count: entries.length, added: fresh.length, updated: updated };
+}
+
+// 로그인한 본인이 이 여행·레그에 남긴 방문 기록을 돌려준다 (여행기록 모달 미리 채우기용).
+function handleGetMyVisits(payload) {
+  const trip_id = payload.trip_id, leg_id = payload.leg_id;
+  if (!trip_id || !leg_id) throw new Error('getMyVisits requires trip_id, leg_id');
+  const userName = checkUserToken(payload, trip_id);
+  const sheet = getVisitLogSheet();
+  const entries = ownVisitRows(sheet, userName, trip_id, leg_id).map(function (r) {
+    return {
+      place_id: String(r.place_id), visited_at: String(r.visited_at || ''),
+      satisfaction: String(r.satisfaction || ''), revisit: String(r.revisit || ''),
+      budget: String(r.budget || ''), memo: String(r.memo || ''),
+    };
+  });
+  return { entries: entries };
 }
 
 // ===================== 로그인 확인 (Users 탭) — 방문 기록(logVisits) 전용 =====================
@@ -231,11 +290,15 @@ function handleWhoami(payload) {
 
 // 활성 유저 중 토큰이 일치하는 행을 찾는다. 없으면 null.
 // 같은 토큰이 활성 행 2개 이상이면 누가 로그인한 건지 알 수 없으므로 에러로 막는다.
+function normToken(v) {
+  // 시트에 붙여넣다 딸려온 앞뒤 공백, 한글 조합 방식(NFC/NFD) 차이로 로그인이 막히지 않게 정규화
+  return String(v == null ? '' : v).trim().normalize('NFC');
+}
 function findActiveUser(rows, token) {
-  token = String(token || '');
+  token = normToken(token);
   if (!token) return null;
   const matches = rows.filter(function (r) {
-    return r.token && String(r.token) === token && String(r.active) !== '0' && String(r.active).toUpperCase() !== 'FALSE';
+    return r.token && normToken(r.token) === token && String(r.active).trim() !== '0' && String(r.active).trim().toUpperCase() !== 'FALSE';
   });
   if (matches.length > 1) {
     throw new Error('같은 토큰을 쓰는 유저가 여러 명이에요 (' + matches.map(function (r) { return r.user_name; }).join(', ') + '). Users 탭에서 토큰을 서로 다르게 바꿔주세요.');
@@ -266,7 +329,7 @@ function handleAddUser(payload) {
     throw new Error('token은 6자 이상이고 숫자만으로 구성될 수 없습니다.');
   }
   const sheet = getUsersSheet();
-  if (columnValues(sheet, 'token').indexOf(tokenStr) >= 0) {
+  if (columnValues(sheet, 'token').map(normToken).indexOf(normToken(tokenStr)) >= 0) {
     throw new Error('이미 존재하는 token입니다.');
   }
   if (user.active == null) user.active = '1';
@@ -291,8 +354,12 @@ function getSheetOrThrow(name) {
 
 function appendRowByHeader(sheet, dataObj) {
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const row = header.map(function (h) { return dataObj[h] != null ? dataObj[h] : ''; });
-  sheet.appendRow(row);
+  const row = rowByHeader(header, dataObj);
+  const rowIdx = sheet.getLastRow() + 1;
+  header.forEach(function (h, i) {
+    if (TEXT_COLUMNS.indexOf(h) >= 0) sheet.getRange(rowIdx, i + 1).setNumberFormat('@');
+  });
+  sheet.getRange(rowIdx, 1, 1, row.length).setValues([row]);
 }
 
 function columnValues(sheet, headerName) {

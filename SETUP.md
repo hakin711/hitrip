@@ -19,7 +19,7 @@
 | **Categories** | trip_id, cat_id, label, icon, order | **여행 전체가 공용으로 쓰는 카테고리 라벨 목록**(trip_id 컬럼은 앱이 더 이상 안 씀, 남아있어도 무해). 여행마다 반복 등록할 필요 없이 한 번만 정의해두면 모든 여행에서 재사용됨. 실제로 어떤 카테고리 탭이 뜨는지는 그 여행/레그의 Places에 실제로 쓰인 `categories` 값에서 자동으로 뽑음 — **새 카테고리는 장소에 새 cat_id만 태그하면 바로 탭이 생김**(라벨을 예쁘게 하고 싶으면 이 탭에 `cat_id,label` 한 줄만 추가, 없으면 cat_id 원문이 그대로 라벨로 보임). `icon` 컬럼은 화면에 쓰이지 않음 |
 | **Places** | place_id, trip_id, leg_id, name, categories, tags, lat, lng, hours_open, hours_close, hours_closed_days, desc, flag, google_place_id | 장소 하나당 한 행. `categories`/`tags`/`leg_id`는 콤마로 여러 개 가능(예: `food,cafe`, `day1,day2`) — 같은 장소가 여러 날짜에 걸쳐 있으면 `leg_id`에 `day1,day2`처럼 넣으면 중복 입력 없이 양쪽 날짜에 다 뜨고, 완료 체크는 날짜별로 독립적으로 기록됨. `hours_open`/`hours_close`를 비우면 "24시간·제한없음"으로 표시, `hours_closed_days`는 휴무 요일(0=일~6=토, 콤마 구분). `google_place_id`는 선택 입력 — 채워두면 구글지도 길찾기 링크가 더 정확한 장소를 가리킴(구글맵에서 장소 열고 "공유 → 링크 복사"한 URL 안의 `place_id` 파라미터 값, 또는 [Place ID Finder](https://developers.google.com/maps/documentation/places/web-service/place-id) 도구로 조회) |
 | **State** | trip_id, leg_id, place_id, order_index, done_at, updated_at | 타임라인 순서와 완료 체크. **앱이 자동으로 씁니다 — 직접 입력할 필요 없음** |
-| **VisitLog** | trip_id, leg_id, place_id, visited_at, satisfaction, revisit, budget, memo, logged_at, user_name | 방문 후 남긴 만족도·재방문의사·예산·메모 기록. **"여행기록" 모달에서 "기록 저장"을 누르면 자동으로 추가됩니다 — 쓰기 전용(앱에서 다시 불러와 보여주진 않음)**. `user_name`은 로그인한 유저가 기록했으면 자동으로 채워짐(로그인 안 했으면 빈 값) |
+| **VisitLog** | trip_id, leg_id, place_id, visited_at, satisfaction, revisit, budget, memo, logged_at, user_name | 방문 후 남긴 만족도·재방문의사·예산·메모 기록. **"여행기록" 모달에서 "기록 저장"을 누르면 자동으로 저장됩니다.** (사용자·여행·레그·장소) 기준으로 이미 있으면 그 행을 갱신하므로 같은 장소를 다시 저장해도 행이 늘지 않고(`updated_at`이 갱신됨), 모달을 다시 열면 내가 저장한 값이 채워집니다. 다른 사람의 기록은 불러오지 않습니다. `user_name`은 로그인한 유저 이름(로그인 안 했으면 빈 값) |
 | **Users** | user_name, token, allowed_trips, active | *(선택 기능)* 쓰기 권한을 가진 유저 목록. **자세한 내용은 아래 "Users 탭 — 쓰기 권한" 참고. 이 탭은 절대 웹에 게시하지 마세요.** |
 
 새 여행/레그/장소를 추가하고 싶으면 언제든 해당 탭에 행을 추가하면 됩니다(코드 수정 불필요). 카테고리는 위 설명대로 장소에 태그만 하면 자동으로 반영됩니다.
@@ -49,7 +49,7 @@
 6. **배포** 클릭 → 권한 승인(내 계정으로 실행되는 스크립트이므로 "고급 → 이동" 눌러서 승인 필요할 수 있음)
 7. 발급된 **웹 앱 URL**(`https://script.google.com/macros/s/xxx/exec`)을 복사
 
-`Code.gs` 코드 자체가 바뀌었을 때(예: 이번처럼 VisitLog 기능 추가)는 "새 배포"가 아니라 **배포 관리 → 연필 아이콘 → 새 버전**으로 업데이트하면 URL이 안 바뀝니다. 코드를 최신 [`apps-script/Code.gs`](apps-script/Code.gs)로 덮어쓴 뒤 저장 → 새 버전으로 배포하세요. (배포 목록에 여러 개가 보인다면, 실제로 `index.html`의 `APPS_SCRIPT_URL`과 일치하는 배포를 골라서 업데이트해야 합니다 — 헷갈리면 어떤 배포인지 저한테 물어보세요.)
+`Code.gs` 코드 자체가 바뀌었을 때(예: 이번처럼 VisitLog 기능 추가)는 "새 배포"가 아니라 **배포 관리 → 연필 아이콘 → 새 버전**으로 업데이트하면 URL이 안 바뀝니다. 코드를 최신 [`apps-script/Code.gs`](apps-script/Code.gs)로 덮어쓴 뒤 저장 → 새 버전으로 배포하세요. (배포 목록에 여러 개가 보인다면, 실제로 `js/config.js`의 `APPS_SCRIPT_URL`과 일치하는 배포를 골라서 업데이트해야 합니다 — 헷갈리면 어떤 배포인지 저한테 물어보세요.)
 
 ### 관리자 기능(addTrip/addPlace) 켜기 — 선택
 
@@ -74,9 +74,9 @@
 - **이 접근 제한은 화면 차원**입니다(`CONFIG.REQUIRE_LOGIN_TO_BROWSE`가 켜져 있을 때). 시트 CSV는 공개라서 URL을 아는 사람이 데이터를 직접 읽는 건 막지 못합니다.
 - **토큰은 서로 달라야 합니다.** 같은 토큰을 쓰는 활성 유저가 둘 이상이면 누가 로그인한 건지 알 수 없어서 로그인·기록이 거부되고 "같은 토큰을 쓰는 유저가 여러 명" 오류가 뜹니다. `addUser`로 추가하는 토큰은 6자 이상이고 숫자만으로는 만들 수 없습니다(시트가 숫자로 바꾸며 앞자리 0을 지울 수 있음).
 
-## 4. `index.html`에 URL 채워넣기
+## 4. `js/config.js`에 URL 채워넣기
 
-`index.html` 상단의 `CONFIG` 블록을 찾아서 2번, 3번에서 받은 URL들을 채웁니다.
+`js/config.js` 상단의 `CONFIG` 블록을 찾아서 2번, 3번에서 받은 URL들을 채웁니다.
 
 ```js
 const CONFIG = {
@@ -125,3 +125,29 @@ const CONFIG = {
 - 헤더의 새로고침 버튼을 누르면 캐시를 무시하고 강제로 다시 불러옵니다.
 - 순서변경/체크를 하면 그 즉시 화면에 반영(낙관적 업데이트)되고 백그라운드로 Apps Script에 저장됩니다. 변경은 브라우저의 전송 대기열(outbox)에 먼저 저장되고 한 건씩 순서대로 전송됩니다. 연속으로 눌러도 순서가 뒤바뀌지 않고, 오프라인이면 헤더 아래에 "동기화 대기 N건"이 표시되며 연결이 돌아오거나 30초마다 자동으로 다시 보냅니다. 새로고침해도 아직 못 보낸 변경은 화면에 유지됩니다.
 - 두 기기에서 같은 레그를 동시에 고치면 마지막에 도착한 변경이 이깁니다(가족용 규모에서는 감수).
+
+
+## 코드 구조 (수정할 때 참고)
+
+빌드 도구 없이 GitHub Pages에 그대로 올라가는 정적 파일입니다. 역할별로 나뉘어 있습니다.
+
+| 파일 | 역할 |
+|---|---|
+| `index.html` | 화면 뼈대(마크업)와 스크립트 로드 순서만 |
+| `css/app.css` | 모든 스타일 |
+| `js/config.js` | 시트 CSV URL, Apps Script URL, 로그인 필수 여부 |
+| `js/demo-data.js` | 시트 미연결 시 예시 데이터 |
+| `js/util.js` | 순수 함수: HTML 이스케이프, 시간·거리 계산, 지도 링크 |
+| `js/state.js` | 앱 전역 상태(`APP`) |
+| `js/store.js` | 읽기: 캐시, CSV 파싱, State 읽기 |
+| `js/api.js` | 쓰기: Apps Script 호출 |
+| `js/auth.js` | 로그인(서버 검증), 허용 여행 판단 |
+| `js/outbox.js` | 코스 변경 전송 대기열(순서 보장·오프라인 재시도) |
+| `js/course.js` | 코스 추가·삭제·순서·완료 동작 |
+| `js/views.js` | 화면 그리기(모든 시트 텍스트는 `esc()` 거침) |
+| `js/report.js` | 여행기록 모달 |
+| `js/app.js` | 진입점, 화면 이동, 클릭 이벤트 위임 |
+
+- 버튼은 `onclick` 대신 `data-act="이름"`(+`data-id`)로 선언하고 `js/app.js`의 `ACTIONS`에서 한곳에서 처리합니다.
+- **파일을 고쳐서 배포할 때 `index.html`의 `?v=` 값(css/js 태그 전부)을 새 값으로 바꾸세요.** 안 바꾸면 폰이 옛 파일을 캐시해서 새 HTML과 옛 JS가 섞일 수 있습니다. 로그인 창 아래쪽에 현재 불러온 버전이 표시되므로, 기기가 최신 코드를 받았는지 거기서 확인할 수 있습니다.
+- `apps-script/Code.gs`를 고치면 Apps Script에서 **배포 → 배포 관리 → 연필 → 새 버전 → 배포**로 올리세요. 이 방법은 웹앱 URL이 그대로입니다. ("새 배포"는 URL이 바뀌어서 `js/config.js`의 `APPS_SCRIPT_URL`도 고쳐야 합니다.)
