@@ -62,6 +62,9 @@
 
 `ADMIN_SECRET`을 설정하지 않으면 `addTrip`/`addPlace`/`addUser`는 항상 실패하고(에러 메시지만 반환), 기존 기능(체크·순서변경·방문기록)에는 전혀 영향 없습니다.
 
+### 관리자 기능 목록 (모두 ADMIN_SECRET 필요)
+`addTrip` `addLeg` `addPlace` `addUser` 는 행을 추가하고, `updateTrip` `updatePlace` `updateUser` 는 키(trip_id / place_id / user_name)로 찾은 한 행의 일부 열만 수정합니다. 키는 바꾸지 않습니다. 시트를 직접 고쳐도 되지만, 채팅으로 요청하면 한 번에 여러 행을 안전하게(영업시간·토큰이 숫자로 변환되지 않게) 처리합니다.
+
 ### Users 탭 — 쓰기 권한(선택)
 
 지금은 링크만 있으면 누구나 체크·순서변경·방문기록을 쓸 수 있습니다. 이걸 로그인한 사람만 가능하게 하고 싶으면 `Users` 탭을 씁니다.

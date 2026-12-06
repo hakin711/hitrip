@@ -6,7 +6,7 @@
  * 읽기는 각 탭을 "웹에 게시(CSV)"해서 index.html이 직접 fetch합니다.
  * 이 스크립트는 타임라인 순서(order_index)·완료 체크(done_at)를 State 탭에,
  * 방문 기록(만족도·재방문·예산·메모)을 VisitLog 탭에 기록합니다.
- * addTrip/addPlace/addUser는 관리자 전용 — 스크립트 속성의 ADMIN_SECRET과 일치해야 동작합니다.
+ * addTrip/addLeg/addPlace/addUser와 updateTrip/updatePlace/updateUser는 관리자 전용 — 스크립트 속성의 ADMIN_SECRET과 일치해야 동작합니다.
  * (프로젝트 설정 → 스크립트 속성에서 직접 등록, 소스코드에는 절대 하드코딩하지 않습니다.)
  *
  * 코스 추가/순서변경/완료체크(setOrder/toggleDone)는 로그인 여부와 무관하게 항상 열려있습니다.
@@ -41,6 +41,10 @@ function doPost(e) {
     else if (payload.action === 'addTrip') result = handleAddTrip(payload);
     else if (payload.action === 'addPlace') result = handleAddPlace(payload);
     else if (payload.action === 'addUser') result = handleAddUser(payload);
+    else if (payload.action === 'updateUser') result = handleUpdateUser(payload);
+    else if (payload.action === 'addLeg') result = handleAddLeg(payload);
+    else if (payload.action === 'updateTrip') result = handleUpdateTrip(payload);
+    else if (payload.action === 'updatePlace') result = handleUpdatePlace(payload);
     else if (payload.action === 'whoami') result = handleWhoami(payload);
     else throw new Error('알 수 없는 action: ' + payload.action);
     return respond({ ok: true, result: result });
@@ -394,4 +398,73 @@ function handleAddPlace(payload) {
   }
   appendRowByHeader(sheet, place);
   return { ok: true };
+}
+
+// ===================== 관리자 전용: 일정 추가 · 수정 =====================
+function handleAddLeg(payload) {
+  checkSecret(payload);
+  const leg = payload.leg;
+  if (!leg || !leg.leg_id || !leg.trip_id || !leg.name) {
+    throw new Error('addLeg requires leg.leg_id, trip_id, name');
+  }
+  const sheet = getSheetOrThrow('Legs');
+  const dup = readSheetRows(sheet).some(function (r) {
+    return String(r.leg_id) === String(leg.leg_id) && String(r.trip_id) === String(leg.trip_id);
+  });
+  if (dup) throw new Error('이미 존재하는 일정: ' + leg.trip_id + '/' + leg.leg_id);
+  appendRowByHeader(sheet, leg);
+  return { ok: true };
+}
+
+// 키 열(keyHeader)이 keyValue인 한 행에서 fields에 있는 열만 갱신한다. 키 열 자체는 바꾸지 않는다.
+// 컬럼 순서가 달라도 헤더 이름으로 찾고, 텍스트 서식 열(영업시간·토큰 등)은 값이 변환되지 않게 고정한다.
+function updateRowByKey(sheet, keyHeader, keyValue, fields) {
+  if (!fields || typeof fields !== 'object' || !Object.keys(fields).length) {
+    throw new Error('fields가 비어 있습니다.');
+  }
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const matches = readSheetRows(sheet).filter(function (r) { return String(r[keyHeader]) === String(keyValue); });
+  if (!matches.length) throw new Error('찾을 수 없음: ' + keyHeader + '=' + keyValue);
+  if (matches.length > 1) throw new Error('같은 ' + keyHeader + '가 여러 행입니다: ' + keyValue);
+  const row = matches[0].__row;
+  const changed = [];
+  Object.keys(fields).forEach(function (k) {
+    if (k === keyHeader) return;
+    const idx = header.indexOf(k);
+    if (idx < 0) throw new Error('알 수 없는 열: ' + k);
+    const cell = sheet.getRange(row, idx + 1);
+    if (TEXT_COLUMNS.indexOf(k) >= 0) cell.setNumberFormat('@');
+    cell.setValue(fields[k]);
+    changed.push(k);
+  });
+  return { row: row, updated: changed };
+}
+
+function handleUpdateTrip(payload) {
+  checkSecret(payload);
+  if (!payload.trip_id) throw new Error('updateTrip requires trip_id, fields');
+  return updateRowByKey(getSheetOrThrow('Trips'), 'trip_id', payload.trip_id, payload.fields);
+}
+
+function handleUpdatePlace(payload) {
+  checkSecret(payload);
+  if (!payload.place_id) throw new Error('updatePlace requires place_id, fields');
+  return updateRowByKey(getSheetOrThrow('Places'), 'place_id', payload.place_id, payload.fields);
+}
+
+// 유저의 허용 여행(allowed_trips)·활성(active)·코드(token)를 바꾼다. 이름(user_name)은 키라서 바꾸지 않는다.
+function handleUpdateUser(payload) {
+  checkSecret(payload);
+  if (!payload.user_name) throw new Error('updateUser requires user_name, fields');
+  const fields = payload.fields || {};
+  if (fields.token != null) {
+    const t = String(fields.token);
+    if (t.length < 6 || /^\d+$/.test(t)) throw new Error('token은 6자 이상이고 숫자만으로 구성될 수 없습니다.');
+    const sheet = getUsersSheet();
+    const others = readSheetRows(sheet).filter(function (r) { return String(r.user_name) !== String(payload.user_name); });
+    if (others.some(function (r) { return normToken(r.token) === normToken(t); })) {
+      throw new Error('이미 다른 유저가 쓰는 token입니다.');
+    }
+  }
+  return updateRowByKey(getUsersSheet(), 'user_name', payload.user_name, fields);
 }
