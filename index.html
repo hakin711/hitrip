@@ -153,6 +153,7 @@
     grid-column:1 / -1; margin-top:2px;}
   .r-form .r-revisit input{width:auto;}
 
+  .login-error{margin-top:10px; padding:8px 10px; border-radius:8px; background:var(--red-bg); color:var(--red); font-size:12.5px; font-weight:600;}
   .toast{position:fixed; left:50%; bottom:24px; transform:translate(-50%,10px); background:#1e293b; color:#fff;
     padding:10px 16px; border-radius:10px; font-size:12.5px; opacity:0; pointer-events:none; transition:all .25s; z-index:200;
     max-width:88%; text-align:center;}
@@ -203,6 +204,7 @@
       </div>
     </div>
   </div>
+  <div class="banner" id="syncBanner" style="display:none;"></div>
   <div class="banner" id="demoBanner" style="display:none;">데모 모드 — 구글 시트가 아직 연결되지 않아 예시 데이터로 동작 중이에요. 체크·순서는 이 브라우저에만 저장됩니다. 연결 방법은 SETUP.md 참고.</div>
 </header>
 
@@ -225,12 +227,13 @@
     <div class="m-head"><h2>로그인</h2><span onclick="closeLogin()" style="cursor:pointer;">✕</span></div>
     <div class="m-body">
       <div class="r-form" style="grid-template-columns:1fr;">
-        <div><label>이름</label><input type="text" id="loginName" placeholder="이름"></div>
-        <div><label>코드</label><input type="text" id="loginToken" placeholder="코드"></div>
+        <div><label>이름</label><input type="text" id="loginName" placeholder="이름" autocomplete="username"></div>
+        <div><label>코드</label><input type="password" id="loginToken" placeholder="코드" autocomplete="off"></div>
       </div>
+      <div class="login-error" id="loginError" role="alert" style="display:none;"></div>
     </div>
     <div class="m-foot">
-      <button class="mbtn primary" onclick="submitLogin()">확인</button>
+      <button class="mbtn primary" id="loginSubmitBtn" onclick="submitLogin()">확인</button>
       <button class="mbtn secondary" onclick="closeLogin()">취소</button>
     </div>
   </div>
@@ -402,6 +405,32 @@ async function loadTab(tab, force){
   return fetchCSV(tab, url, ttl, force);
 }
 
+// State(순서·완료 체크)는 변경이 잦아서, 게시 CSV(구버전이 섞여 내려옴) 대신
+// Apps Script doGet으로 직접 읽는다. 실패하거나 구버전 스크립트면 CSV로 폴백.
+async function loadState(force){
+  if(DEMO_MODE) return DEMO_DATA.state;
+  const key = `state_${APP.trip}_${APP.leg}`;
+  if(!force){
+    const cached = cacheGet(key, TTL_STATE);
+    if(cached) return cached;
+  }
+  try{
+    const q = new URLSearchParams({action:'state', trip_id:APP.trip, leg_id:APP.leg, _:Date.now()});
+    const res = await fetch(`${CONFIG.APPS_SCRIPT_URL}?${q}`);
+    const data = await res.json();
+    if(!data.ok || !Array.isArray(data.rows)) throw new Error('state endpoint unavailable');
+    cacheSet(key, data.rows);
+    return data.rows;
+  }catch(e){
+    return loadTab('state', force);
+  }
+}
+function clearStateCache(){
+  try{
+    Object.keys(localStorage).filter(k=>k.startsWith(CACHE_PREFIX+'state')).forEach(k=>localStorage.removeItem(k));
+  }catch(e){}
+}
+
 /* ===================== UTILS ===================== */
 function toRad(v){ return v*Math.PI/180; }
 function haversine(a,b){
@@ -494,11 +523,46 @@ function saveUser(u){
   CURRENT_USER = Object.assign({loggedInAt: Date.now()}, u);
   try{ localStorage.setItem('htrip_user', JSON.stringify(CURRENT_USER)); }catch(e){}
 }
-function logoutUser(){
+function clearUser(){
   CURRENT_USER = null;
   try{ localStorage.removeItem('htrip_user'); }catch(e){}
   updateLoginBtn();
+}
+function logoutUser(){
+  clearUser();
   if(!APP.trip) showTripPicker();
+}
+// 서버(whoami)로 토큰을 확인하고 {user_name, allowed_trips}를 돌려준다. 거부되면 kind='server' 오류.
+async function callWhoami(token){
+  const data = await postAction({action:'whoami'}, token);
+  return data.result;
+}
+// 저장된 로그인의 이름/허용 여행을 서버 값으로 갱신. 값이 바뀌었으면 true.
+// 서버가 토큰을 거부하면(비활성화·교체) 로그아웃 처리. 네트워크 문제는 무시(저장된 값 유지).
+async function refreshWhoami(){
+  if(!CURRENT_USER || DEMO_MODE) return false;
+  try{
+    const who = await callWhoami(CURRENT_USER.token);
+    const name = who.user_name || CURRENT_USER.name;
+    if(name === CURRENT_USER.name && who.allowed_trips === CURRENT_USER.allowed_trips) return false;
+    saveUser(Object.assign({}, CURRENT_USER, {name, allowed_trips: who.allowed_trips}));
+    updateLoginBtn();
+    return true;
+  }catch(e){
+    if(e.kind === 'server'){
+      clearUser();
+      toast('로그인이 만료됐거나 해제됐어요. 다시 로그인해주세요.');
+      return true;
+    }
+    return false;
+  }
+}
+// 로그인 사용자가 이 여행을 볼 수 있는가 (allowed_trips에 '*'가 있으면 전부)
+function canAccessTrip(tripId){
+  if(DEMO_MODE) return true;
+  if(!CURRENT_USER) return !CONFIG.REQUIRE_LOGIN_TO_BROWSE;
+  const allowed = String(CURRENT_USER.allowed_trips || '').split(',').map(s=>s.trim());
+  return allowed.includes('*') || allowed.includes(tripId);
 }
 function updateLoginBtn(){
   const btn = document.getElementById('loginBtn');
@@ -512,31 +576,59 @@ function onLoginBtnClick(){
   }
   openLogin();
 }
+function showLoginError(msg){
+  const el = document.getElementById('loginError');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
 function openLogin(){
   document.getElementById('loginName').value = '';
   document.getElementById('loginToken').value = '';
+  showLoginError('');
   document.getElementById('loginModal').classList.add('show');
 }
 function closeLogin(){ document.getElementById('loginModal').classList.remove('show'); }
-function submitLogin(){
+async function submitLogin(){
   const name = document.getElementById('loginName').value.trim();
   const token = document.getElementById('loginToken').value.trim();
-  if(!name || !token){ alert('이름과 코드를 모두 입력해주세요.'); return; }
-  saveUser({name, token});
-  updateLoginBtn();
-  closeLogin();
-  toast(`${name}님으로 로그인했어요.`);
-  if(!APP.trip) showTripPicker();
+  if(!name || !token){ showLoginError('이름과 코드를 모두 입력해주세요.'); return; }
+  const btn = document.getElementById('loginSubmitBtn');
+  btn.disabled = true;
+  showLoginError('');
+  try{
+    let who = {user_name:name, allowed_trips:'*'}; // 데모 모드는 서버가 없어 확인 생략
+    if(!DEMO_MODE){
+      who = await callWhoami(token);
+      if(String(who.user_name||'').trim().toLowerCase() !== name.toLowerCase()){
+        showLoginError('이름이 코드와 맞지 않아요.');
+        return;
+      }
+    }
+    saveUser({name: who.user_name || name, token, allowed_trips: who.allowed_trips});
+    updateLoginBtn();
+    closeLogin();
+    toast(`${CURRENT_USER.name}님으로 로그인했어요.`);
+    if(APP.trip) enterApp(true);
+    else if(getParams().trip) init(); // 직접 주소로 들어와 로그인 화면에서 막혀 있던 경우
+    else showTripPicker();
+  }catch(e){
+    if(e.kind !== 'server') showLoginError('서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.');
+    else showLoginError(String(e.message).includes('같은 토큰') ? e.message : '이름 또는 코드가 올바르지 않아요.');
+  }finally{
+    btn.disabled = false;
+  }
 }
 function handleWriteError(e){
   const msg = String((e && e.message) || e);
-  if(msg.includes('로그인') || msg.includes('권한')){
+  if(e && (e.kind==='network' || e.kind==='http')){
+    toast('저장하지 못했어요. 연결을 확인하고 다시 시도해주세요.');
+  }else if(msg.includes('로그인') || msg.includes('권한')){
     toast('로그인이 필요하거나 권한이 없어요.');
     openLogin();
     // 낙관적으로 반영했던 변경은 실제로 저장 안 됐으니, 서버 상태를 다시 불러와 화면을 되돌림
     if(APP.trip && APP.leg) enterApp(true);
   }else{
-    toast('동기화 실패 — 나중에 새로고침하면 반영됩니다');
+    toast(msg);
   }
 }
 
@@ -594,6 +686,20 @@ async function init(){
   const {trip, leg} = getParams();
   try{
     if(!trip){ await showTripPicker(); return; }
+    // 직접 주소로 들어온 경우의 화면 차원 접근 제한 (시트 CSV 자체는 공개라는 점은 SETUP.md 참고)
+    if(CONFIG.REQUIRE_LOGIN_TO_BROWSE && !DEMO_MODE){
+      if(CURRENT_USER && CURRENT_USER.allowed_trips == null) await refreshWhoami();
+      if(!CURRENT_USER){
+        showLoginGate('로그인이 필요해요', '로그인하면 이 여행을 볼 수 있어요.');
+        return;
+      }
+      if(!canAccessTrip(trip)){
+        resetHeaderForPicker('권한이 없어요');
+        document.getElementById('main').innerHTML = `<div class="empty">이 여행을 볼 수 있는 권한이 없어요.<br><br>
+          <button class="mbtn primary" style="max-width:200px;margin:8px auto 0;" onclick="goHome()">여행 목록으로</button></div>`;
+        return;
+      }
+    }
     APP.trip = trip;
     const legs = await loadTab('legs');
     const tripLegs = legs.filter(l=>l.trip_id===trip);
@@ -623,7 +729,7 @@ async function enterApp(force){
   try{
     const [trips, legs, categories, places, stateRows] = await Promise.all([
       loadTab('trips', force), loadTab('legs', force), loadTab('categories', force),
-      loadTab('places', force), loadTab('state', force),
+      loadTab('places', force), loadState(force),
     ]);
     APP.trips = trips; APP.legs = legs;
     APP.tripInfo = trips.find(t=>t.trip_id===APP.trip);
@@ -637,6 +743,7 @@ async function enterApp(force){
     }).map(normalizePlace);
     deriveOrderAndDone(stateRows.filter(s=>s.trip_id===APP.trip && s.leg_id===APP.leg));
     if(DEMO_MODE) loadDemoLocal();
+    else applyOutbox();
 
     document.getElementById('pageTitle').textContent = `${APP.tripInfo ? APP.tripInfo.name : APP.trip} · ${APP.legInfo ? APP.legInfo.name : APP.leg}`;
     document.getElementById('baseLabel').textContent = `${getBase().name} 기준`;
@@ -688,17 +795,9 @@ function resetHeaderForPicker(title){
   document.getElementById('catTabs').style.display = 'none';
   document.getElementById('filterBar').style.display = 'none';
 }
-async function fetchWhoami(){
-  if(!CURRENT_USER || DEMO_MODE) return null;
-  try{
-    const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
-      method:'POST',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({action:'whoami', user_token: CURRENT_USER.token}),
-    });
-    const data = await res.json();
-    return data.ok ? data.result : null;
-  }catch(e){ return null; }
+function showLoginGate(title, desc){
+  resetHeaderForPicker(title);
+  document.getElementById('main').innerHTML = loginBannerHtml(desc);
 }
 function loginBannerHtml(desc){
   return `
@@ -729,20 +828,22 @@ async function showTripPicker(){
   // 로그인해야 목록을 보여주는 배포(CONFIG.REQUIRE_LOGIN_TO_BROWSE)에서는 로그인 전까지
   // 시트를 아예 안 불러오고 로그인 카드만 보여줌. 데모 모드는 항상 예외.
   if(CONFIG.REQUIRE_LOGIN_TO_BROWSE && !DEMO_MODE && !CURRENT_USER){
-    document.getElementById('main').innerHTML = loginBannerHtml('로그인하면 내가 접근 가능한 여행을 볼 수 있어요.');
+    showLoginGate('여행을 선택하세요', '로그인하면 내가 접근 가능한 여행을 볼 수 있어요.');
     return;
   }
   showLoading();
-  const [allTrips, who] = await Promise.all([
-    loadTab('trips').then(rows => rows.filter(t=> !['0','false','FALSE'].includes(t.active))),
-    fetchWhoami(),
-  ]);
-  let trips = allTrips;
-  if(CURRENT_USER && who && who.allowed_trips){
-    const allowed = String(who.allowed_trips).split(',').map(s=>s.trim());
-    if(allowed.indexOf('*') < 0) trips = allTrips.filter(t=>allowed.includes(t.trip_id));
-  }
-  renderTripCards(trips);
+  // 허용 여행 목록은 로그인 때 저장해 둔 값으로 바로 거르고(깜빡임 없음), 서버 확인은 뒤에서 갱신한다.
+  // 예전 방식으로 저장된 로그인(목록 없음)만 한 번 서버 확인을 기다린다.
+  const staleLogin = CURRENT_USER && CURRENT_USER.allowed_trips == null;
+  const allTrips = await loadTab('trips').then(rows => rows.filter(t=> !['0','false','FALSE'].includes(t.active)));
+  if(staleLogin) await refreshWhoami();
+  const draw = ()=>{
+    if(APP.trip) return;
+    if(CONFIG.REQUIRE_LOGIN_TO_BROWSE && !DEMO_MODE && !CURRENT_USER){ showTripPicker(); return; }
+    renderTripCards(allTrips.filter(t=>canAccessTrip(t.trip_id)));
+  };
+  draw();
+  if(!staleLogin) refreshWhoami().then(changed=>{ if(changed) draw(); });
 }
 async function showLegPicker(trip, legs){
   resetHeaderForPicker('레그를 선택하세요');
@@ -886,34 +987,123 @@ function requestLocation(){
   );
 }
 
-async function postAction(payload){
-  const withUser = Object.assign({}, payload, { user_token: CURRENT_USER ? CURRENT_USER.token : '' });
-  const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
-    method:'POST',
-    headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify(withUser),
-  });
-  if(!res.ok) throw new Error('write failed');
-  const data = await res.json();
-  if(!data.ok) throw new Error(data.error || 'write failed');
-  try{ localStorage.removeItem(CACHE_PREFIX+'state'); }catch(e){}
+/* ===================== WRITE: postAction + OUTBOX ===================== */
+// 오류 종류(kind): network(연결 실패) · http(서버 응답 이상) · server(스크립트가 거부 — 재시도 무의미)
+function writeError(kind, msg){ const e = new Error(msg); e.kind = kind; return e; }
+async function postAction(payload, token){
+  const withUser = Object.assign({}, payload, { user_token: token != null ? token : (CURRENT_USER ? CURRENT_USER.token : '') });
+  let res;
+  try{
+    res = await fetch(CONFIG.APPS_SCRIPT_URL, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify(withUser),
+    });
+  }catch(e){ throw writeError('network', '서버에 연결하지 못했어요.'); }
+  if(!res.ok) throw writeError('http', `서버 오류 (${res.status})`);
+  let data;
+  try{ data = await res.json(); }
+  catch(e){ throw writeError('http', '서버 응답을 읽지 못했어요.'); }
+  if(!data.ok) throw writeError('server', data.error || '요청이 거부됐어요.');
+  clearStateCache();
   return data;
 }
-async function syncOrder(){
-  if(DEMO_MODE){ saveDemoLocal(); return; }
-  try{ await postAction({action:'setOrder', trip_id:APP.trip, leg_id:APP.leg, order:APP.order}); }
-  catch(e){ handleWriteError(e); }
+
+// 코스 변경(setOrder/toggleDone)은 localStorage 큐에 먼저 저장하고 한 건씩 순서대로 보낸다.
+// 연타해도 도착 순서가 뒤바뀌지 않고, 오프라인이어도 변경이 사라지지 않는다.
+const OUTBOX_KEY = 'htrip_outbox';
+const OUTBOX_RETRY_MS = 30*1000;
+let outboxFlushing = false;
+function outboxLoad(){
+  try{ return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; }catch(e){ return []; }
 }
-async function syncDone(id){
+function outboxSave(list){
+  try{ localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); }catch(e){}
+  updateSyncBanner();
+}
+function outboxKey(p){
+  return p.action==='setOrder' ? `o|${p.trip_id}|${p.leg_id}` : `d|${p.trip_id}|${p.leg_id}|${p.place_id}`;
+}
+function outboxDrop(key){ outboxSave(outboxLoad().filter(op=>op.key!==key)); }
+function updateSyncBanner(){
+  const el = document.getElementById('syncBanner');
+  if(!el) return;
+  const n = outboxLoad().length;
+  el.style.display = n ? 'block' : 'none';
+  el.textContent = n ? `동기화 대기 ${n}건 — 연결되면 자동으로 다시 보내요` : '';
+}
+function enqueue(payload){
+  const list = outboxLoad();
+  const op = {key: outboxKey(payload), payload};
+  // 같은 대상의 이전 변경은 최신 것으로 교체(자리 유지: 다른 변경과의 전송 순서를 보존)
+  const i = list.findIndex(o=>o.key===op.key);
+  if(i>=0) list[i] = op; else list.push(op);
+  outboxSave(list);
+  flushOutbox().then(ok=>{
+    if(ok===false) toast('연결이 불안정해요. 연결되면 자동으로 다시 보낼게요.');
+  });
+}
+// 반환: true=큐 비움, false=재시도 필요(네트워크 문제), undefined=이미 전송 중
+async function flushOutbox(){
+  if(outboxFlushing || DEMO_MODE) return undefined;
+  outboxFlushing = true;
+  try{
+    for(;;){
+      const op = outboxLoad()[0];
+      if(!op) return true;
+      try{
+        await postAction(op.payload);
+      }catch(e){
+        if(e.kind === 'server'){ outboxDrop(op.key); handleWriteError(e); continue; }
+        return false;
+      }
+      // 전송 중에 같은 대상이 더 최신으로 교체됐으면 그건 남겨 둔다
+      const cur = outboxLoad();
+      if(cur[0] && cur[0].key===op.key && JSON.stringify(cur[0].payload)===JSON.stringify(op.payload)){
+        outboxSave(cur.slice(1));
+      }
+    }
+  }finally{
+    outboxFlushing = false;
+  }
+}
+// 서버에서 읽은 상태 위에 아직 못 보낸 변경을 덧입힌다 (새로고침해도 내 변경이 사라지지 않게)
+function applyOutbox(){
+  outboxLoad().forEach(({payload:p})=>{
+    if(p.trip_id!==APP.trip || p.leg_id!==APP.leg) return;
+    if(p.action==='setOrder'){
+      APP.order = p.order.filter(id=>byId(id));
+      Object.keys(APP.done).forEach(id=>{ if(!APP.order.includes(id)) delete APP.done[id]; });
+    }else if(p.action==='toggleDone' && byId(p.place_id)){
+      if(p.done_at){
+        APP.done[p.place_id] = p.done_at;
+        if(!APP.order.includes(p.place_id)) APP.order.push(p.place_id); // 서버도 타임라인에 없으면 맨 뒤에 추가
+      }else delete APP.done[p.place_id];
+    }
+  });
+}
+function startOutboxWorker(){
+  updateSyncBanner();
+  flushOutbox();
+  window.addEventListener('online', ()=>flushOutbox());
+  setInterval(()=>{ if(outboxLoad().length) flushOutbox(); }, OUTBOX_RETRY_MS);
+}
+
+function syncOrder(){
   if(DEMO_MODE){ saveDemoLocal(); return; }
-  try{ await postAction({action:'toggleDone', trip_id:APP.trip, leg_id:APP.leg, place_id:id, done_at: APP.done[id]||''}); }
-  catch(e){ handleWriteError(e); }
+  enqueue({action:'setOrder', trip_id:APP.trip, leg_id:APP.leg, order:APP.order.slice()});
+}
+function syncDone(id){
+  if(DEMO_MODE){ saveDemoLocal(); return; }
+  enqueue({action:'toggleDone', trip_id:APP.trip, leg_id:APP.leg, place_id:id, done_at: APP.done[id]||''});
 }
 function removeFromTimeline(id){
   const i = APP.order.indexOf(id);
   if(i<0) return;
   APP.order.splice(i,1);
   delete APP.done[id];
+  // 이 장소의 대기 중인 완료 토글이 남아 있으면, 순서 변경 뒤에 실행돼 삭제한 장소가 되살아나므로 버린다
+  if(!DEMO_MODE) outboxDrop(outboxKey({action:'toggleDone', trip_id:APP.trip, leg_id:APP.leg, place_id:id}));
   render();
   syncOrder();
 }
@@ -1015,6 +1205,7 @@ function copyReport(){
 }
 
 /* ===================== INIT ===================== */
+startOutboxWorker();
 init();
 </script>
 </body>

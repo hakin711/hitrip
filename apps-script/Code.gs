@@ -46,8 +46,37 @@ function doPost(e) {
   }
 }
 
+// GET ?action=state&trip_id=..&leg_id=.. → 해당 레그의 State 행(순서·완료 체크)을 JSON으로 반환.
+// "웹에 게시" CSV는 구버전/신버전이 섞여 내려올 수 있어서, 변경이 잦은 State만 이 경로로 직접 읽습니다.
+// (State는 이미 CSV로 공개된 데이터라 노출 범위는 달라지지 않습니다.)
 function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (p.action === 'state') {
+    try {
+      return respond({ ok: true, rows: readStateRows(p.trip_id || '', p.leg_id || '') });
+    } catch (err) {
+      return respond({ ok: false, error: String(err) });
+    }
+  }
   return respond({ ok: true, message: 'hitrip apps script is running' });
+}
+
+function readStateRows(tripId, legId) {
+  const rows = readSheetRows(getStateSheet());
+  return rows
+    .filter(function (r) {
+      return String(r.trip_id) === tripId && (!legId || String(r.leg_id) === legId);
+    })
+    .map(function (r) {
+      return {
+        trip_id: String(r.trip_id),
+        leg_id: String(r.leg_id),
+        place_id: String(r.place_id),
+        order_index: r.order_index,
+        done_at: r.done_at instanceof Date ? Utilities.formatDate(r.done_at, Session.getScriptTimeZone(), 'HH:mm') : String(r.done_at || ''),
+        updated_at: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at || '')
+      };
+    });
 }
 
 function respond(obj) {
@@ -180,11 +209,7 @@ function checkUserToken(payload, tripId) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(USERS_SHEET_NAME);
   if (!sheet || sheet.getLastRow() < 2) return '';
-  const rows = readSheetRows(sheet);
-  const token = payload.user_token || '';
-  const match = rows.find(function (r) {
-    return r.token && String(r.token) === token && String(r.active) !== '0' && String(r.active).toUpperCase() !== 'FALSE';
-  });
+  const match = findActiveUser(readSheetRows(sheet), payload.user_token);
   if (!match) throw new Error('로그인이 필요하거나 유효하지 않은 로그인 정보입니다.');
   const allowed = String(match.allowed_trips || '').split(',').map(function (s) { return s.trim(); });
   if (allowed.indexOf('*') < 0 && allowed.indexOf(tripId) < 0) {
@@ -199,13 +224,23 @@ function handleWhoami(payload) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(USERS_SHEET_NAME);
   if (!sheet || sheet.getLastRow() < 2) throw new Error('등록된 유저가 없습니다.');
-  const rows = readSheetRows(sheet);
-  const token = payload.user_token || '';
-  const match = rows.find(function (r) {
-    return r.token && String(r.token) === token && String(r.active) !== '0' && String(r.active).toUpperCase() !== 'FALSE';
-  });
+  const match = findActiveUser(readSheetRows(sheet), payload.user_token);
   if (!match) throw new Error('유효하지 않은 로그인 정보입니다.');
   return { user_name: match.user_name || '', allowed_trips: match.allowed_trips || '' };
+}
+
+// 활성 유저 중 토큰이 일치하는 행을 찾는다. 없으면 null.
+// 같은 토큰이 활성 행 2개 이상이면 누가 로그인한 건지 알 수 없으므로 에러로 막는다.
+function findActiveUser(rows, token) {
+  token = String(token || '');
+  if (!token) return null;
+  const matches = rows.filter(function (r) {
+    return r.token && String(r.token) === token && String(r.active) !== '0' && String(r.active).toUpperCase() !== 'FALSE';
+  });
+  if (matches.length > 1) {
+    throw new Error('같은 토큰을 쓰는 유저가 여러 명이에요 (' + matches.map(function (r) { return r.user_name; }).join(', ') + '). Users 탭에서 토큰을 서로 다르게 바꿔주세요.');
+  }
+  return matches[0] || null;
 }
 
 function getUsersSheet() {
@@ -225,8 +260,13 @@ function handleAddUser(payload) {
   if (!user || !user.user_name || !user.token) {
     throw new Error('addUser requires user.user_name, user.token');
   }
+  // 시트가 숫자만 있는 값을 숫자로 바꾸며 앞자리 0을 지울 수 있고, 짧은 토큰은 추측이 쉬워서 막는다.
+  const tokenStr = String(user.token);
+  if (tokenStr.length < 6 || /^\d+$/.test(tokenStr)) {
+    throw new Error('token은 6자 이상이고 숫자만으로 구성될 수 없습니다.');
+  }
   const sheet = getUsersSheet();
-  if (columnValues(sheet, 'token').indexOf(user.token) >= 0) {
+  if (columnValues(sheet, 'token').indexOf(tokenStr) >= 0) {
     throw new Error('이미 존재하는 token입니다.');
   }
   if (user.active == null) user.active = '1';
