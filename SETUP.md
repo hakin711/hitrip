@@ -62,6 +62,14 @@
 
 `ADMIN_SECRET`을 설정하지 않으면 `addTrip`/`addPlace`/`addUser`는 항상 실패하고(에러 메시지만 반환), 기존 기능(체크·순서변경·방문기록)에는 전혀 영향 없습니다.
 
+### 관리자 비밀번호를 파일로 쓰기 (채팅에 안 적어도 됨)
+프로젝트 폴더의 `.admin-secret` 파일에 비밀번호를 한 줄로 저장해 두면(`.gitignore`에 등록돼 있어 GitHub에는 올라가지 않음), 관리자 작업을 `python3 tools/admin.py`로 보낼 때 이 파일을 읽습니다. 값은 화면에 출력되지 않습니다.
+```bash
+printf '새_비밀번호' > .admin-secret   # 값 앞뒤 공백 없이. 한 번만 하면 됨
+echo '{"action":"updatePlace","place_id":"samdasu","fields":{"hours_open":"09:30"}}' | python3 tools/admin.py
+```
+비밀번호를 바꾸면(스크립트 속성의 `ADMIN_SECRET`) 이 파일의 값도 같이 바꿔야 합니다.
+
 ### 관리자 기능 목록 (모두 ADMIN_SECRET 필요)
 `addTrip` `addLeg` `addPlace` `addUser` 는 행을 추가하고, `updateTrip` `updatePlace` `updateUser` 는 키(trip_id / place_id / user_name)로 찾은 한 행의 일부 열만 수정합니다. 키는 바꾸지 않습니다. 시트를 직접 고쳐도 되지만, 채팅으로 요청하면 한 번에 여러 행을 안전하게(영업시간·토큰이 숫자로 변환되지 않게) 처리합니다.
 
