@@ -114,7 +114,6 @@ function placeCardHtml(p, base, now){
       <div class="actions">
         <a class="abtn naver" href="${esc(links.naver)}" target="_blank" rel="noopener">네이버지도</a>
         <a class="abtn kakao" href="${esc(links.kakao)}" target="_blank" rel="noopener">카카오맵</a>
-        <a class="abtn google" href="${esc(links.google)}" target="_blank" rel="noopener">구글지도</a>
       </div>
       <div class="addRow">
         <span>${inTimeline ? '코스에 포함됨' : '아직 미포함'}</span>

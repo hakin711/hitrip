@@ -94,7 +94,6 @@ main{padding:14px 16px 0;}
   background:#fff; color:var(--text); text-decoration:none;}
 .abtn.naver{background:#03c75a; border-color:#03c75a; color:#fff;}
 .abtn.kakao{background:#fee500; border-color:#fee500; color:#1c1c1c;}
-.abtn.google{border-color:#4285f4; color:#4285f4;}
 
 .addRow{display:flex; align-items:center; justify-content:space-between; margin-top:11px;
   padding-top:10px; border-top:1px solid var(--border);}

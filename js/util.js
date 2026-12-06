@@ -62,12 +62,9 @@ function fmtTravel(km){
 /* ---------- 지도 링크 ---------- */
 function mapLinks(p){
   const q = encodeURIComponent(p.name);
-  let google = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
-  if(p.googlePlaceId) google += `&destination_place_id=${encodeURIComponent(p.googlePlaceId)}`;
   return {
     naver: `https://map.naver.com/p/search/${q}`,
     kakao: `https://map.kakao.com/link/to/${q},${p.lat},${p.lng}`,
-    google,
   };
 }
 
@@ -84,7 +81,6 @@ function normalizePlace(p){
       closed: (p.hours_closed_days||'').split(',').map(s => s.trim()).filter(Boolean).map(Number),
     } : null,
     desc: p.desc || '', flag: p.flag || '',
-    googlePlaceId: p.google_place_id || '',
   };
 }
 
