@@ -116,10 +116,9 @@ async function enterApp(force){
     APP.legInfo = legs.find(l => l.leg_id === APP.leg && l.trip_id === APP.trip);
     APP.categories = categories;
     CATEGORY_LABELS = buildCategoryLabels(categories);
-    // 한 장소가 여러 레그(날짜)에 걸칠 수 있다: places.leg_id는 콤마로 구분
-    APP.places = places
-      .filter(p => p.trip_id === APP.trip && String(p.leg_id || '').split(',').map(s => s.trim()).includes(APP.leg))
-      .map(normalizePlace);
+    // 여행의 모든 장소를 담아 둔다. 한 장소는 여러 일정에 걸칠 수 있다(places.leg_id는 콤마 구분).
+    // 장소 탭은 기본으로 이 일정에 배정된 곳만, "여행 전체"를 고르면 전부 보여 준다(visiblePlaces).
+    APP.places = places.filter(p => p.trip_id === APP.trip).map(normalizePlace);
     deriveOrderAndDone(stateRows.filter(s => s.trip_id === APP.trip && s.leg_id === APP.leg));
     if(DEMO_MODE) loadDemoLocal(); else applyOutbox();
 
@@ -128,6 +127,7 @@ async function enterApp(force){
     document.title = title;
     $('baseLabel').textContent = `${getBase().name} 기준`;
     renderLegTabs();
+    renderScopeTabs();
     renderCatTabs();
     render();
   }catch(err){ showErrorScreen(err); }
@@ -146,7 +146,14 @@ function setView(v){
 }
 function setCategory(c){
   APP.category = c;
-  document.querySelectorAll('.cattab').forEach(b => b.classList.toggle('active', b.dataset.id === c));
+  document.querySelectorAll('#catTabs .cattab').forEach(b => b.classList.toggle('active', b.dataset.id === c));
+  render();
+}
+function setScope(scope){
+  APP.scope = scope;
+  APP.category = 'all';
+  renderScopeTabs();
+  renderCatTabs();
   render();
 }
 function setRadius(key, valueId, v){
@@ -179,7 +186,7 @@ const ACTIONS = {
   home: goHome, reload: () => location.reload(), refresh: refreshAll, locate: requestLocation,
   report: openReport, login: onLoginBtnClick, setView,
   // 선택 화면·탭
-  openTrip: goTrip, openTripBare: () => goTrip(getParams().trip), openLeg: goLeg, goLeg, setCategory,
+  setScope, openTrip: goTrip, openTripBare: () => goTrip(getParams().trip), openLeg: goLeg, goLeg, setCategory,
   // 코스
   toggleTimeline, removeFromTimeline, toggleDone, toggleMap,
   moveUp: id => moveItem(id, -1), moveDown: id => moveItem(id, 1),

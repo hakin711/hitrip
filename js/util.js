@@ -73,6 +73,7 @@ function normalizePlace(p){
   const open = normTime(p.hours_open), close = normTime(p.hours_close);
   return {
     id: p.place_id, name: p.name,
+    legs: String(p.leg_id || '').split(',').map(s => s.trim()).filter(Boolean), // 이 장소가 속한(배정된) 일정들
     categories: (p.categories||'').split(',').map(s => s.trim()).filter(Boolean),
     tags: (p.tags||'').split(',').map(s => s.trim()).filter(Boolean),
     lat: Number(p.lat), lng: Number(p.lng),

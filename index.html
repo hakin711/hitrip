@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- 파일을 고칠 때마다 아래 ?v= 값을 함께 올리면 폰/브라우저가 옛 파일을 캐시해서 섞어 쓰는 문제를 막을 수 있습니다. -->
-<link rel="stylesheet" href="css/app.css?v=20261206c">
+<link rel="stylesheet" href="css/app.css?v=20261206d">
 </head>
 <body>
 
@@ -40,6 +40,7 @@
 
 <!-- 필터는 고정(sticky)이 아니라 스크롤되는 영역 — 폰 화면을 덜 차지하도록 -->
 <section id="controls" hidden>
+  <div class="cattabs" id="scopeTabs" hidden></div>
   <div class="cattabs" id="catTabs"></div>
   <div class="filterbar" id="filterBar">
     <div class="filter-count" id="filterCount"></div>
@@ -98,18 +99,18 @@
 <footer id="footer" hidden>지도 버튼은 네이버지도/카카오맵으로 연결됩니다 · 거리·이동시간은 직선거리 기반 추정치</footer>
 
 <!-- 불러오는 순서가 곧 의존 순서입니다 (아래쪽이 위쪽 파일의 함수를 사용) -->
-<script src="js/config.js?v=20261206c"></script>
-<script src="js/demo-data.js?v=20261206c"></script>
-<script src="js/util.js?v=20261206c"></script>
-<script src="js/state.js?v=20261206c"></script>
-<script src="js/store.js?v=20261206c"></script>
-<script src="js/api.js?v=20261206c"></script>
-<script src="js/auth.js?v=20261206c"></script>
-<script src="js/outbox.js?v=20261206c"></script>
-<script src="js/course.js?v=20261206c"></script>
-<script src="js/routemap.js?v=20261206c"></script>
-<script src="js/views.js?v=20261206c"></script>
-<script src="js/report.js?v=20261206c"></script>
-<script src="js/app.js?v=20261206c"></script>
+<script src="js/config.js?v=20261206d"></script>
+<script src="js/demo-data.js?v=20261206d"></script>
+<script src="js/util.js?v=20261206d"></script>
+<script src="js/state.js?v=20261206d"></script>
+<script src="js/store.js?v=20261206d"></script>
+<script src="js/api.js?v=20261206d"></script>
+<script src="js/auth.js?v=20261206d"></script>
+<script src="js/outbox.js?v=20261206d"></script>
+<script src="js/course.js?v=20261206d"></script>
+<script src="js/routemap.js?v=20261206d"></script>
+<script src="js/views.js?v=20261206d"></script>
+<script src="js/report.js?v=20261206d"></script>
+<script src="js/app.js?v=20261206d"></script>
 </body>
 </html>

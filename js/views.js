@@ -50,8 +50,18 @@ function buildCategoryLabels(rows){
   });
   return map;
 }
+// 장소 탭 범위 선택 (일정이 2개 이상인 여행에서만): 이 일정에 배정된 곳 / 여행 전체
+function renderScopeTabs(){
+  const el = $('scopeTabs');
+  const multi = APP.legs.filter(l => l.trip_id === APP.trip).length > 1;
+  el.hidden = !multi;
+  if(!multi) return;
+  const legName = APP.legInfo ? APP.legInfo.name : '이 일정';
+  const tabs = [{id:'leg', label:`${legName} ${legPlaces().length}곳`}, {id:'all', label:`여행 전체 ${APP.places.length}곳`}];
+  el.innerHTML = tabs.map(t => `<button class="cattab scope ${APP.scope === t.id ? 'active' : ''}" data-act="setScope" data-id="${t.id}">${esc(t.label)}</button>`).join('');
+}
 function renderCatTabs(){
-  const used = [...new Set(APP.places.flatMap(p => p.categories))];
+  const used = [...new Set(visiblePlaces().flatMap(p => p.categories))];
   const order = id => CATEGORY_LABELS[id] ? CATEGORY_LABELS[id].order : 999;
   used.sort((a,b) => order(a) - order(b));
   const cats = [{id:'all', label:'전체'}, ...used.map(id => ({id, label: catLabel(id)}))];
@@ -100,10 +110,12 @@ function placeCardHtml(p, base, now){
   const inTimeline = APP.order.includes(p.id);
   const links = mapLinks(p);
   const catPills = p.categories.map(c => `<span class="cat-pill">${esc(catLabel(c))}</span>`).join('');
+  const others = APP.scope === 'all' && !p.legs.includes(APP.leg) ? otherLegNames(p) : [];
+  const legBadge = APP.scope === 'all' && !p.legs.includes(APP.leg) ? `<span class="cat-pill">${others.length ? '배정: ' + esc(others.join(', ')) : '미배정'}</span>` : '';
   const tagHtml = p.tags.map(t => `<span class="tag ${t.includes('주의') || t.includes('확인필요') ? 'flag' : ''}">${esc(t)}</span>`).join('');
   return `
     <div class="card ${inTimeline ? 'added' : ''}">
-      <div class="card-top"><h3>${esc(p.name)}</h3>${catPills}${openBadgeHtml(isOpenNow(p, now))}</div>
+      <div class="card-top"><h3>${esc(p.name)}</h3>${catPills}${legBadge}${openBadgeHtml(isOpenNow(p, now))}</div>
       <div class="tags">${tagHtml}</div>
       <div class="desc">${esc(p.desc)}</div>
       <div class="info">
@@ -124,12 +136,14 @@ function placeCardHtml(p, base, now){
 function renderCategory(){
   const now = new Date(), base = getBase();
   setHidden('locRadiusGroup', !APP.userLoc);
-  let list = APP.places.filter(p => APP.category === 'all' || p.categories.includes(APP.category));
+  let list = visiblePlaces().filter(p => APP.category === 'all' || p.categories.includes(APP.category));
   list = list.filter(p => APP.baseRadius === 0 || haversine(base, p) <= APP.baseRadius);
   if(APP.userLoc) list = list.filter(p => APP.locRadius === 0 || haversine(APP.userLoc, p) <= APP.locRadius);
   $('filterCount').textContent = `표시 중 ${list.length}곳`;
   if(!APP.places.length){
     $('main').innerHTML = emptyStateHtml('아직 등록된 장소가 없어요.');
+  }else if(!visiblePlaces().length){
+    $('main').innerHTML = emptyStateHtml('이 일정에 배정된 장소가 없어요.<br>위의 "여행 전체"에서 골라 코스에 추가해보세요.');
   }else if(!list.length){
     $('main').innerHTML = emptyStateHtml('조건에 맞는 장소가 없어요.<br>반경이나 카테고리를 바꿔보세요.');
   }else{

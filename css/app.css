@@ -189,3 +189,5 @@ footer{padding:16px 20px 0; font-size:11px; color:#94a3b8; line-height:1.6; text
 .rhop-t{min-width:0; display:flex; flex-direction:column; font-size:12.5px;}
 .rhop-t span{font-size:11.5px; color:var(--muted);}
 .rhop .abtn{flex:0 0 auto; width:112px;}
+
+.cattab.scope.active{background:var(--text); border-color:var(--text);} /* 범위 선택은 카테고리 선택(파랑)과 구분 */
