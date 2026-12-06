@@ -175,7 +175,7 @@ function renderTimeline(){
   }else if(!APP.order.length){
     $('main').innerHTML = html + emptyStateHtml('아직 코스에 추가된 장소가 없어요.<br>"장소" 탭에서 원하는 곳을 추가해보세요.');
   }else{
-    $('main').innerHTML = html + APP.order.map((id, idx) => timelineCardHtml(id, idx, base)).join('');
+    $('main').innerHTML = html + routeMapHtml() + APP.order.map((id, idx) => timelineCardHtml(id, idx, base)).join('');
   }
 }
 function fmtLocEta(km){

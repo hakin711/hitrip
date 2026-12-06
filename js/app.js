@@ -181,7 +181,7 @@ const ACTIONS = {
   // 선택 화면·탭
   openTrip: goTrip, openTripBare: () => goTrip(getParams().trip), openLeg: goLeg, goLeg, setCategory,
   // 코스
-  toggleTimeline, removeFromTimeline, toggleDone,
+  toggleTimeline, removeFromTimeline, toggleDone, toggleMap,
   moveUp: id => moveItem(id, -1), moveDown: id => moveItem(id, 1),
   // 모달
   closeLogin, closeReport, copyReport, saveVisitLog,

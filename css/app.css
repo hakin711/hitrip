@@ -173,3 +173,19 @@ main{padding:14px 16px 0;}
 .toast.show{opacity:1; transform:translate(-50%,0);}
 
 footer{padding:16px 20px 0; font-size:11px; color:#94a3b8; line-height:1.6; text-align:center;}
+
+/* ===================== 동선 지도 ===================== */
+.rmap-card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:4px 12px 12px; margin-bottom:12px;}
+.rmap-toggle{width:100%; min-height:var(--tap); display:flex; align-items:center; justify-content:space-between; background:none; border:none;
+  padding:0; font-size:13.5px; font-weight:700; color:var(--text);}
+.rmap-chev{font-size:12px; font-weight:600; color:var(--muted);}
+.rmap{display:block; width:100%; max-width:520px; margin:0 auto; background:var(--bg); border-radius:10px;}
+.rmap-n{font-size:12px; font-weight:700; fill:#fff;}
+.rmap-t{font-size:12px; font-weight:600; fill:var(--text); paint-order:stroke; stroke:var(--bg); stroke-width:3px; stroke-linejoin:round;}
+.rmap-sum{font-size:12.5px; font-weight:700; color:var(--blue); margin:8px 0 2px;}
+.rmap-note{font-size:11px; color:var(--muted); margin:6px 0 0;}
+.rhops{list-style:none; margin:6px 0 0; padding:0;}
+.rhop{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px dashed var(--border);}
+.rhop-t{min-width:0; display:flex; flex-direction:column; font-size:12.5px;}
+.rhop-t span{font-size:11.5px; color:var(--muted);}
+.rhop .abtn{flex:0 0 auto; width:112px;}
