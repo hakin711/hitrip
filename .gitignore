@@ -1,2 +1,5 @@
 .DS_Store
 .claude/
+
+# 관리자 비밀번호 (로컬 전용, 절대 커밋 금지)
+.admin-secret
